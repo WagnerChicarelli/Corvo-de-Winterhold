@@ -14,7 +14,7 @@ client.once(Events.ClientReady,async c=>{try{const guild=await c.guilds.fetch(gu
 client.on(Events.InteractionCreate,async i=>{try{if(i.isChatInputCommand()&&i.guildId===guildId&&i.commandName==='corvo')await i.reply({content:'O Corvo de Winterhold esta online.',flags:64});}catch(e){console.error('Interaction failed:',e.code||e.name);}});
 async function memberLog(m,joined,visitor){
 try{
-const channel=await client.channels.fetch('1581914941080739963');
+const channel=await client.channels.fetch(joined?'1581914941080739963':'1581915146647900310');
 const roles=m.roles.cache.filter(r=>r.id!==m.guild.id).map(r=>r.name).join(', ');
 const fields=[{name:'ID',value:m.id},{name:'Conta criada',value:'<t:'+Math.floor(m.user.createdTimestamp/1000)+':F>'}];
 if(joined)fields.push({name:'Cargo Visitante',value:visitor?'Atribuido':'Falha na atribuicao'});
@@ -29,4 +29,5 @@ checkDb();const timer=setInterval(checkDb,30000);
 client.login(token).catch(e=>{console.error('Login failed:',e.code||e.name);process.exit(1);});
 async function shutdown(){clearInterval(timer);client.destroy();server.close();if(pool)await pool.end();process.exit(0);}
 process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
+
 
