@@ -20,7 +20,24 @@ const cargoCommand=new SlashCommandBuilder().setName('cargo').setDescription('Ge
 client.once(Events.ClientReady,async c=>{try{const guild=await c.guilds.fetch(guildId);await guild.commands.create(new SlashCommandBuilder().setName('corvo').setDescription('Verifica o estado do Corvo de Winterhold').toJSON());await guild.commands.create(cargoCommand.toJSON());registered=true;console.log('Corvo conectado: '+c.user.tag+'; commands registered');}catch(e){console.error('Registration failed:',e.code||e.name);process.exit(1);}});
 client.on(Events.InteractionCreate,async i=>{
  try{
-  if(!i.isChatInputCommand()||i.guildId!==guildId)return;
+  if(i.guildId!==guildId)return;
+  if(i.isStringSelectMenu()&&i.customId==='school_choice'){
+   if(i.channelId!=='1581932194308563085'){await i.reply({content:'Este menu nao esta ativo neste canal.',ephemeral:true});return;}
+   const member=await i.guild.members.fetch(i.user.id);
+   if(!member.roles.cache.has(ROLE_IDS.STUDENT)||member.roles.cache.has('1581897789636354229')){await i.reply({content:'A escolha de escola esta disponivel somente para estudantes ativos do Colegio.',ephemeral:true});return;}
+   const selected=i.values[0];
+   const schoolIds=[ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION];
+   if(!schoolIds.includes(selected)){await i.reply({content:'Escola invalida.',ephemeral:true});return;}
+   const oldSchools=schoolIds.filter(id=>member.roles.cache.has(id)&&id!==selected);
+   if(oldSchools.length)await member.roles.remove(oldSchools,'Corvo: substituicao de escola escolhida pelo estudante');
+   if(!member.roles.cache.has(selected))await member.roles.add(selected,'Corvo: escola escolhida pelo estudante');
+   const school=await i.guild.roles.fetch(selected);
+   const audit=await client.channels.fetch('1581922200166867106');
+   if(audit?.isTextBased())await audit.send({embeds:[{title:'🏫 Escola escolhida',color:0x5865f2,description:'**Estudante:** <@'+member.id+'>\n**Escola:** <@&'+selected+'>',timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
+   await i.reply({content:'Sua escola foi definida como **'+school.name+'**. Se escolher outra futuramente, esta afiliaçao sera substituida.',ephemeral:true});
+   return;
+  }
+  if(!i.isChatInputCommand())return;
   if(i.commandName==='corvo'){await i.reply({content:'O Corvo de Winterhold esta online.',flags:64});return;}
   if(i.commandName!=='cargo')return;
   const actor=i.member,sub=i.options.getSubcommand(),target=i.options.getMember('membro'),role=i.options.getRole('cargo');
