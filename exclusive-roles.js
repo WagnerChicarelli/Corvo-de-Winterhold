@@ -4,6 +4,8 @@ const degrees=['1581897792643932211','1581897798515687586','1581897801988702348'
 const schools=['1581897807164350544','1581897808120778803','1581897808703787222','1581897812596101120','1581897813296681152'];
 const LISTENER='1581897785869869119';
 const STUDENT='1581897785140314243',NOVICE='1581897806212370442';
+const RESEARCHER='1581897783558803468',MASTER='1581897792643932211';
+const SENIOR_ACADEMIC=[PROFESSOR,'1581897777217019964','1581897775904202862'];
 const SUSPENDED='1581897789636354229';
 const STAFF='1581897774822068396',ARCH='1581897775904202862',COUNCIL='1581897777217019964',CANDIDATE='1581897791112745080',VISITOR='1581897788101361774',AUDIT='1581922200166867106';
 const exclusive=[...institutional,COUNCIL,PROFESSOR,...degrees,...schools,CANDIDATE];
@@ -106,14 +108,23 @@ function install(client,guildId,pool){
    if(!hasStaff&&!currentIds.has(SUSPENDED)&&lostSenior&&!hasSenior&&!currentIds.has(LISTENER))add.push(LISTENER);
    else if(!hasStaff&&!currentIds.has(SUSPENDED)&&!lostSenior&&currentIds.size===1&&!currentIds.has(VISITOR))add.push(VISITOR);
    if(lostStaff&&!hasStaff&&!currentIds.has(SUSPENDED)&&!add.includes(VISITOR)&&!add.includes(LISTENER))add.push(VISITOR);
-   if(!hasStaff&&!currentIds.has(SUSPENDED)&&shouldAssignNovice(before,currentIds)&&!currentIds.has(NOVICE))add.push(NOVICE);
+   const hasResearcher=currentIds.has(RESEARCHER);
+   const hasProfessorOrAbove=SENIOR_ACADEMIC.some(id=>currentIds.has(id));
+   const hasAnyDegree=degrees.some(id=>currentIds.has(id));
+   if(!hasStaff&&!currentIds.has(SUSPENDED)&&hasProfessorOrAbove){
+    for(const id of degrees)if(id!==MASTER&&currentIds.has(id))remove.push(id);
+    if(!currentIds.has(MASTER))add.push(MASTER);
+   }else if(!hasStaff&&!currentIds.has(SUSPENDED)&&hasResearcher&&!before.has(RESEARCHER)&&!hasAnyDegree){
+    add.push(NOVICE);
+   }
+   if(!hasStaff&&!currentIds.has(SUSPENDED)&&shouldAssignNovice(before,currentIds)&&!currentIds.has(NOVICE)&&!hasResearcher)add.push(NOVICE);
    if(remove.length)await fresh.roles.remove(remove,'Corvo: enforce role compatibility');
    if(add.length&&!fresh.roles.cache.has(SUSPENDED))await fresh.roles.add(add,'Corvo: visitor/Novato after role transition');
   }).catch(e=>console.error('Role compatibility failed:',e.code||e.name));
   queues.set(key,task);task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
  });
 }
-module.exports={institutional,degrees,schools,exclusive,managed,resolve,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
+module.exports={institutional,degrees,schools,exclusive,managed,resolve,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
 
 
 
