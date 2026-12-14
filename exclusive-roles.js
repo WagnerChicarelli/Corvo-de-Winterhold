@@ -22,7 +22,10 @@ function resolve(before,after){
  if(newArch&&after.has(COUNCIL))removed.add(COUNCIL);
  return [...removed];
 }
-function install(client,guildId){
+function install(client,guildId,pool){
+ const seniorRoles=[STUDENT,PROFESSOR,ARCH,COUNCIL,institutional[1]];
+ const ready=pool?pool.query(`CREATE TABLE IF NOT EXISTS corvo_suspended_roles (guild_id text NOT NULL,user_id text NOT NULL,role_ids jsonb NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(guild_id,user_id))`):Promise.reject(new Error("Database unavailable for suspension snapshots"));
+ ready.catch(e=>console.error("Suspension snapshot table unavailable:",e.code||e.name));
  const queues=new Map();
  async function logRoleChanges(oldMember,newMember){
   const before=oldMember.roles.cache,after=newMember.roles.cache;
@@ -45,18 +48,41 @@ function install(client,guildId){
   const before=new Set(old.roles.cache.keys()),after=new Set(m.roles.cache.keys());
   logRoleChanges(old,m).catch(()=>{});
   const gainedStaff=!before.has(STAFF)&&after.has(STAFF),lostStaff=before.has(STAFF)&&!after.has(STAFF);
+  const suspensionAdded=!before.has(SUSPENDED)&&after.has(SUSPENDED);
+  const suspensionRemoved=before.has(SUSPENDED)&&!after.has(SUSPENDED);
+  const lostSenior=seniorRoles.some(id=>before.has(id)&&!after.has(id));
   const changed=exclusive.some(id=>before.has(id)!==after.has(id))||before.has(COUNCIL)!==after.has(COUNCIL)||before.has(STAFF)!==after.has(STAFF)||before.has(SUSPENDED)!==after.has(SUSPENDED)||after.has(SUSPENDED)&&[...after].some(id=>id!==m.guild.id&&id!==SUSPENDED);
   if(!changed)return;
   const key=m.id;
   const task=(queues.get(key)||Promise.resolve()).then(async()=>{
    const fresh=await m.guild.members.fetch({user:key,force:true});
    const hasStaff=fresh.roles.cache.has(STAFF);
+   if(suspensionAdded){
+    if(!pool)throw new Error('Database unavailable; cannot safely suspend without saving roles');
+    await ready;
+    const snapshot=[...before].filter(id=>id!==guildId&&id!==SUSPENDED);
+    await pool.query('INSERT INTO corvo_suspended_roles(guild_id,user_id,role_ids) VALUES($1,$2,$3::jsonb) ON CONFLICT(guild_id,user_id) DO UPDATE SET role_ids=EXCLUDED.role_ids,updated_at=now()',[guildId,key,JSON.stringify(snapshot)]);
+   }
+   if(suspensionRemoved){
+    if(!pool)throw new Error('Database unavailable; cannot restore suspended roles');
+    await ready;
+    const saved=await pool.query('SELECT role_ids FROM corvo_suspended_roles WHERE guild_id=$1 AND user_id=$2',[guildId,key]);
+    if(saved.rowCount){
+     const ids=saved.rows[0].role_ids.filter(id=>id!==guildId&&id!==SUSPENDED);
+     const valid=ids.filter(id=>fresh.guild.roles.cache.has(id));
+     if(valid.length)await fresh.roles.add(valid,'Corvo: restore roles after suspension');
+     await pool.query('DELETE FROM corvo_suspended_roles WHERE guild_id=$1 AND user_id=$2',[guildId,key]);
+     console.log('Restored '+valid.length+' roles after suspension for '+key);
+    }else console.warn('No saved role snapshot for unsuspended member '+key);
+   }
    let remove=[];
    if(fresh.roles.cache.has(SUSPENDED))remove=fresh.roles.cache.filter(role=>role.id!==fresh.guild.id&&role.id!==SUSPENDED).map(role=>role.id);
    else if(hasStaff)remove=exclusive.filter(id=>fresh.roles.cache.has(id));
    else remove=resolve(before,new Set(fresh.roles.cache.keys()));
    remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&(fresh.roles.cache.has(SUSPENDED)?id!==SUSPENDED:id!==STAFF));
-   const add=lostStaff&&!hasStaff&&!fresh.roles.cache.has(VISITOR)?[VISITOR]:[];
+   const add=[];
+   if(lostStaff&&!hasStaff&&!fresh.roles.cache.has(VISITOR))add.push(VISITOR);
+   if(lostSenior&&!seniorRoles.some(id=>fresh.roles.cache.has(id))&&!hasStaff&&!fresh.roles.cache.has(SUSPENDED)&&!fresh.roles.cache.has(VISITOR))add.push(VISITOR);
    if(!hasStaff&&!fresh.roles.cache.has(SUSPENDED)&&shouldAssignNovice(before,new Set(fresh.roles.cache.keys()))&&!fresh.roles.cache.has(NOVICE))add.push(NOVICE);
    if(remove.length)await fresh.roles.remove(remove,'Corvo: enforce role compatibility');
    if(add.length&&!fresh.roles.cache.has(SUSPENDED))await fresh.roles.add(add,'Corvo: visitor/Novato after role transition');
