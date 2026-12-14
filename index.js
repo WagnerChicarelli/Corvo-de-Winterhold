@@ -10,8 +10,39 @@ async function checkDb(){if(!pool||checking)return;checking=true;try{await pool.
 const server=http.createServer((req,res)=>{if(req.url!=='/health'&&req.url!=='/'){res.writeHead(404);return res.end();}const discord=client.isReady()&&registered;const healthy=discord&&dbReady;res.writeHead(healthy?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({status:healthy?'ok':'degraded',discord,database:dbReady}));});
 server.listen(Number(process.env.PORT||10000),'0.0.0.0',()=>console.log('HTTP listening'));
 server.on('error',e=>{console.error('HTTP error:',e.code||e.name);process.exit(1);});
-client.once(Events.ClientReady,async c=>{try{const guild=await c.guilds.fetch(guildId);await guild.commands.create(new SlashCommandBuilder().setName('corvo').setDescription('Verifica o estado do Corvo de Winterhold').toJSON());registered=true;console.log('Corvo conectado: '+c.user.tag);}catch(e){console.error('Registration failed:',e.code||e.name);process.exit(1);}});
-client.on(Events.InteractionCreate,async i=>{try{if(i.isChatInputCommand()&&i.guildId===guildId&&i.commandName==='corvo')await i.reply({content:'O Corvo de Winterhold esta online.',flags:64});}catch(e){console.error('Interaction failed:',e.code||e.name);}});
+const ROLE_IDS={STAFF:'1581897774822068396',ARCH:'1581897775904202862',COUNCIL:'1581897777217019964',PROFESSOR:'1581897781981741157',RESEARCHER:'1581897783558803468',STUDENT:'1581897785140314243',LISTENER:'1581897785869869119',VISITOR:'1581897788101369119',NOVICE:'1581897806212370442',APPRENTICE:'1581897805247553606',ADEPT:'1581897801988702348',SPECIALIST:'1581897798515687586',MASTER:'1581897792643932211',DESTRUCTION:'1581897807164350544',CONJURATION:'1581897808120778803',RESTORATION:'1581897808703787222',ILLUSION:'1581897812596101120',ALTERATION:'1581897813296681152'};
+const roleSets={
+  [ROLE_IDS.ARCH]:new Set([ROLE_IDS.COUNCIL,ROLE_IDS.PROFESSOR,ROLE_IDS.RESEARCHER,ROLE_IDS.STUDENT,ROLE_IDS.LISTENER,ROLE_IDS.VISITOR,ROLE_IDS.NOVICE,ROLE_IDS.APPRENTICE,ROLE_IDS.ADEPT,ROLE_IDS.SPECIALIST,ROLE_IDS.MASTER,ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION]),
+  [ROLE_IDS.COUNCIL]:new Set([ROLE_IDS.PROFESSOR,ROLE_IDS.RESEARCHER,ROLE_IDS.STUDENT,ROLE_IDS.LISTENER,ROLE_IDS.VISITOR,ROLE_IDS.NOVICE,ROLE_IDS.APPRENTICE,ROLE_IDS.ADEPT,ROLE_IDS.SPECIALIST,ROLE_IDS.MASTER,ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION]),
+  [ROLE_IDS.PROFESSOR]:new Set([ROLE_IDS.STUDENT,ROLE_IDS.LISTENER,ROLE_IDS.VISITOR,ROLE_IDS.NOVICE,ROLE_IDS.APPRENTICE,ROLE_IDS.ADEPT,ROLE_IDS.SPECIALIST,ROLE_IDS.MASTER,ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION])
+};
+const cargoCommand=new SlashCommandBuilder().setName('cargo').setDescription('Gerencia cargos acadêmicos do Colégio').addSubcommand(s=>s.setName('adicionar').setDescription('Atribui um cargo permitido').addUserOption(o=>o.setName('membro').setDescription('Membro que receberá o cargo').setRequired(true)).addRoleOption(o=>o.setName('cargo').setDescription('Cargo a atribuir').setRequired(true))).addSubcommand(s=>s.setName('remover').setDescription('Remove um cargo permitido').addUserOption(o=>o.setName('membro').setDescription('Membro do qual remover o cargo').setRequired(true)).addRoleOption(o=>o.setName('cargo').setDescription('Cargo a remover').setRequired(true)));
+client.once(Events.ClientReady,async c=>{try{const guild=await c.guilds.fetch(guildId);await guild.commands.create(new SlashCommandBuilder().setName('corvo').setDescription('Verifica o estado do Corvo de Winterhold').toJSON());await guild.commands.create(cargoCommand.toJSON());registered=true;console.log('Corvo conectado: '+c.user.tag+'; commands registered');}catch(e){console.error('Registration failed:',e.code||e.name);process.exit(1);}});
+client.on(Events.InteractionCreate,async i=>{
+ try{
+  if(!i.isChatInputCommand()||i.guildId!==guildId)return;
+  if(i.commandName==='corvo'){await i.reply({content:'O Corvo de Winterhold esta online.',flags:64});return;}
+  if(i.commandName!=='cargo')return;
+  const actor=i.member,sub=i.options.getSubcommand(),target=i.options.getMember('membro'),role=i.options.getRole('cargo');
+  const actorRoleIds=actor.roles.cache.map(r=>r.id);
+  const managerId=[ROLE_IDS.ARCH,ROLE_IDS.COUNCIL,ROLE_IDS.PROFESSOR].find(id=>actorRoleIds.includes(id));
+  const allowed=managerId?roleSets[managerId]:null;
+  if(!allowed){await i.reply({content:'Voce nao possui permissao para gerenciar cargos por este comando.',flags:64});return;}
+  if(!allowed.has(role.id)){await i.reply({content:'Seu cargo nao pode atribuir ou remover esse cargo. A Staff continua responsavel pelos cargos administrativos e superiores.',flags:64});return;}
+  if(target.user.bot){await i.reply({content:'Este comando nao gerencia cargos de bots.',flags:64});return;}
+  if(target.id===i.user.id&&sub==='remover'){await i.reply({content:'Voce nao pode remover esse cargo de si mesmo por este comando.',flags:64});return;}
+  if(sub==='adicionar'){
+   if(target.roles.cache.has(role.id)){await i.reply({content:'Esse membro ja possui esse cargo.',flags:64});return;}
+   await target.roles.add(role,'Gerenciado por /cargo por '+i.user.tag);
+  }else{
+   if(!target.roles.cache.has(role.id)){await i.reply({content:'Esse membro nao possui esse cargo.',flags:64});return;}
+   await target.roles.remove(role,'Gerenciado por /cargo por '+i.user.tag);
+  }
+  const audit=await client.channels.fetch('1581922200166867106');
+  if(audit?.isTextBased())await audit.send({embeds:[{title:sub==='adicionar'?'🟢 Cargo atribuido':'🔴 Cargo removido',color:sub==='adicionar'?0x2ecc71:0xe74c3c,description:'**Responsavel:** <@'+i.user.id+'>\n**Membro:** <@'+target.id+'>\n**Cargo:** <@&'+role.id+'>\n**Acao:** '+sub,timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
+  await i.reply({content:(sub==='adicionar'?'Cargo atribuido':'Cargo removido')+': '+role.name+' '+(sub==='adicionar'?'para ':'de ')+'<@'+target.id+'>. O Corvo aplicara as regras de compatibilidade automaticamente.',flags:64});
+ }catch(e){console.error('Interaction failed:',e.code||e.name);if(i.isRepliable()&&!i.replied&&!i.deferred)await i.reply({content:'Nao foi possivel concluir. Verifique a hierarquia dos cargos do bot e tente novamente.',flags:64}).catch(()=>{});}
+});
 async function memberLog(m,joined,visitor){
 try{
 const channel=await client.channels.fetch(joined?'1581914941080739963':'1581915146647900310');
@@ -30,6 +61,7 @@ checkDb();const timer=setInterval(checkDb,30000);
 client.login(token).catch(e=>{console.error('Login failed:',e.code||e.name);process.exit(1);});
 async function shutdown(){clearInterval(timer);client.destroy();server.close();if(pool)await pool.end();process.exit(0);}
 process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
+
 
 
 
