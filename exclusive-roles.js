@@ -33,7 +33,7 @@ function resolve(before,after){
   return [...removed];
  }
  const process=ids=>{const added=ids.filter(id=>after.has(id)&&!before.has(id));if(added.length===1)for(const id of ids)if(id!==added[0]&&after.has(id))removed.add(id);};
- process(institutional);process(degrees);process(schools);
+ process(institutional.filter(id=>id!==STUDENT&&id!==RESEARCHER));process(degrees);process(schools);
  const newProfessor=!before.has(PROFESSOR)&&after.has(PROFESSOR);
  if(newProfessor&&after.has(STUDENT))removed.add(STUDENT);
  if(newProfessor&&after.has(NOVICE))removed.add(NOVICE);
