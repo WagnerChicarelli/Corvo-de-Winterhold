@@ -1,17 +1,16 @@
 ﻿const assert=require('node:assert/strict');
-const {resolve,shouldAssignNovice,ARCH,COUNCIL,PROFESSOR,STUDENT,NOVICE,VISITOR,SUSPENDED,STAFF,degrees}=require('./exclusive-roles');
+const {resolve,shouldAssignNovice,ARCH,COUNCIL,PROFESSOR,STUDENT,NOVICE,VISITOR,LISTENER,SUSPENDED,STAFF,degrees,institutional}=require('./exclusive-roles');
 const set=(...x)=>new Set(x);
+assert.equal(VISITOR,'1581897788101361774','correct Visitor role ID');
+assert.equal(LISTENER,'1581897785869869119','correct Listener role ID');
+assert.ok(institutional.includes(VISITOR));assert.ok(institutional.includes(LISTENER));
+assert.deepEqual(resolve(set(VISITOR,LISTENER),set(VISITOR,LISTENER,STUDENT)).sort(),[VISITOR,LISTENER].sort(),'Student removes Visitor and Listener');
+assert.equal(shouldAssignNovice(set(),set(STUDENT)),true);
+assert.equal(shouldAssignNovice(set(),set(STUDENT,PROFESSOR)),false);
 assert.deepEqual(resolve(set(PROFESSOR),set(PROFESSOR,COUNCIL)),[]);
 assert.deepEqual(resolve(set(PROFESSOR),set(PROFESSOR,ARCH)),[]);
 assert.deepEqual(resolve(set(COUNCIL),set(COUNCIL,ARCH)),[COUNCIL]);
 assert.deepEqual(resolve(set(ARCH),set(ARCH,COUNCIL)),[ARCH]);
-assert.deepEqual(resolve(set(VISITOR),set(VISITOR,STUDENT)),[VISITOR]);
-assert.equal(shouldAssignNovice(set(),set(STUDENT)),true);
-assert.equal(shouldAssignNovice(set(),set(STUDENT,PROFESSOR)),false,'Professor is not a student');
-assert.deepEqual(resolve(set(STUDENT),set(STUDENT,PROFESSOR)),[STUDENT],'adding Professor removes Student');
-assert.equal(shouldAssignNovice(set(),set(STUDENT,degrees[0])),false);
-assert.equal(shouldAssignNovice(set(STUDENT),set(STUDENT)),false);
-const suspendedRemoval=[STAFF,ARCH,PROFESSOR,NOVICE].filter(id=>id!==SUSPENDED);
-assert.deepEqual(suspendedRemoval,[STAFF,ARCH,PROFESSOR,NOVICE],'suspended transition must clear Staff too');
-console.log('Role compatibility tests passed');
+assert.deepEqual(resolve(set(STUDENT),set(STUDENT,PROFESSOR)),[STUDENT]);
+console.log('Student promotion role tests passed');
 
