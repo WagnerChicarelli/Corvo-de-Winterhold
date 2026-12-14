@@ -25,12 +25,13 @@ client.on(Events.InteractionCreate,async i=>{
   if(i.commandName!=='cargo')return;
   const actor=i.member,sub=i.options.getSubcommand(),target=i.options.getMember('membro'),role=i.options.getRole('cargo');
   const actorRoleIds=actor.roles.cache.map(r=>r.id);
+  const isStaff=actorRoleIds.includes(ROLE_IDS.STAFF);
   const managerId=[ROLE_IDS.ARCH,ROLE_IDS.COUNCIL,ROLE_IDS.PROFESSOR].find(id=>actorRoleIds.includes(id));
-  const allowed=managerId?roleSets[managerId]:null;
+  const allowed=isStaff?new Set(i.guild.roles.cache.filter(r=>r.id!==i.guild.id&&!r.managed).map(r=>r.id)):(managerId?roleSets[managerId]:null);
   if(!allowed){await i.reply({content:'Voce nao possui permissao para gerenciar cargos por este comando.',flags:64});return;}
-  if(!allowed.has(role.id)){await i.reply({content:'Seu cargo nao pode atribuir ou remover esse cargo. A Staff continua responsavel pelos cargos administrativos e superiores.',flags:64});return;}
-  if(target.user.bot){await i.reply({content:'Este comando nao gerencia cargos de bots.',flags:64});return;}
-  if(target.id===i.user.id&&sub==='remover'){await i.reply({content:'Voce nao pode remover esse cargo de si mesmo por este comando.',flags:64});return;}
+  if(!allowed.has(role.id)){await i.reply({content:'Seu cargo nao pode atribuir ou remover esse cargo.',flags:64});return;}
+  if(target.user.bot&&!isStaff){await i.reply({content:'Somente a Staff pode gerenciar cargos de bots.',flags:64});return;}
+  if(target.id===i.user.id&&sub==='remover'&&!isStaff){await i.reply({content:'Voce nao pode remover esse cargo de si mesmo por este comando.',flags:64});return;}
   if(sub==='adicionar'){
    if(target.roles.cache.has(role.id)){await i.reply({content:'Esse membro ja possui esse cargo.',flags:64});return;}
    await target.roles.add(role,'Gerenciado por /cargo por '+i.user.tag);
