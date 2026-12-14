@@ -1,0 +1,71 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const a=require('./agenda');
+const roles=new Set(['1581897781981741157']);
+test('Brasília, data inválida e passado',()=>{
+ assert.equal(a.parse('29/02/2028','23:30',0).toISOString(),'2028-03-01T02:30:00.000Z');
+ for(const [d,t] of [['31/04/2030','10:00'],['01/05/2030','24:00'],['01/01/2000','10:00']])
+  assert.throws(()=>a.parse(d,t,Date.UTC(2026,0,1)));
+});
+test('painel, cinco escolas e formulário de edição',()=>{
+ assert.equal(a.panel().components[0].toJSON().components.length,2);
+ const modal=a.form({id:'1',versao:2,tema:'Luz',escola:'R',inicio:new Date('2030-01-01T01:00Z')}).toJSON();
+ assert.equal(modal.components.length,4);
+ const choices=modal.components[1].component.options;
+ assert.equal(choices.length,5);
+ assert.deepEqual(choices.filter(c=>c.default).map(c=>c.value),['R']);
+ assert.equal(modal.components[2].component.value,'31/12/2029');
+ assert.equal(modal.components[3].component.value,'22:00');
+});
+test('permissões e menções',()=>{
+ assert.ok(a.allowed(roles,'1','1'));
+ assert.ok(!a.allowed(roles,'1','2'));
+ assert.ok(a.allowed(new Set(['1581897774822068396']),'1','2'));
+ assert.ok(!a.allowed(new Set([...roles,'1581897789636354229']),'1','1'));
+ assert.ok(!a.allowed(new Set(),'1'));
+ for(const [escola,[,channel,role]] of Object.entries(a.schools)){
+  assert.ok(channel);
+  const msg=a.notice({id:'8',escola,tipo:'Agendada',dados:{tema:'@everyone',inicio:new Date(),professor:'2'}});
+  assert.deepEqual(msg.allowedMentions,{parse:[],roles:[role]});
+ }
+});
+test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_TEST_DB},async()=>{
+ const pool=process.env.AGENDA_TEST_DB==='supabase'?require('./db'):new (require('pg').Pool)({connectionString:process.env.AGENDA_TEST_DB});
+ const db=await pool.connect();
+ try{
+  await db.query('BEGIN');
+  // Isolate all test objects from live tables, including delivery jobs.
+  const schema='teste_corvo_'+process.pid;
+  await db.query('CREATE SCHEMA '+schema);
+  const query=(sql,args)=>db.query(sql.replaceAll('public.',schema+'.'),args);
+  const client={query:(sql,args)=>query(({BEGIN:'SAVEPOINT op',COMMIT:'RELEASE SAVEPOINT op',ROLLBACK:'ROLLBACK TO SAVEPOINT op'})[sql]||sql,args),release(){}};
+  const api={query,connect:async()=>client};
+  await a.migrate(api);
+  await a.migrate(api);
+  const data={tema:'Teste',escola:'D',inicio:new Date(Date.now()+3600000)};
+  const ctx={guild:'fake',actor:'1',roles,id:'0',version:'0',data};
+  const saved=await a.change(api,ctx);
+  const log=[];
+  const send=async(ch,msg)=>log.push([ch,msg.embeds[0].title]);
+  const next=()=>a.deliver(api,ctx.guild,send);
+  await assert.rejects(a.change(api,ctx),{code:'23505'});
+  assert.equal((await a.list(api,'fake','1',roles,0)).components.length,1);
+  assert.ok(await next());assert.ok(!await next());
+  const edit={...ctx,id:saved.id,version:1,data:{...data,escola:'I'}};
+  await a.change(api,edit);
+  await assert.rejects(a.change(api,edit),/mudou/);
+  await next();await next();
+  assert.deepEqual(log.map(x=>x[0]),['D','D','I'].map(k=>a.schools[k][1]));
+  await query("UPDATE public.corvo_avisos SET enviar=now() WHERE tipo='Lembrete'");
+  assert.ok(await next());assert.ok(!await next());
+  assert.match(log.at(-1)[1],/Lembrete/);
+  await a.change(api,{...edit,version:2,data:null});
+  assert.ok(await next());assert.ok(!await next());
+  assert.match(log.at(-1)[1],/cancelada/);
+  assert.equal((await a.list(api,'fake','1',roles,0)).components.length,0);
+  let sent=0;
+  const channel={id:'fake',messages:{fetch:async id=>assert.equal(id,'10')},send:async()=>{sent++;return {id:'10'}}};
+  await a.ensurePanel(api,channel);await a.ensurePanel(api,channel);
+  assert.equal(sent,1);
+ }finally{await db.query('ROLLBACK');db.release();await pool.end();}
+});

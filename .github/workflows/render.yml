@@ -1,0 +1,34 @@
+name: Conferir versão no Render
+on:
+  workflow_run:
+    workflows: ["Corvo CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: corvo-render
+  cancel-in-progress: true
+jobs:
+  verificar:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      EXPECTED: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: Verificar commit, Discord, Supabase e agenda
+        shell: bash
+        run: |
+          for attempt in {1..30}; do
+            if curl -fsS --max-time 15 https://corvo-de-winterhold.onrender.com/health |
+              jq -e --arg sha "${EXPECTED:0:7}" 'select(.status=="ok" and .discord and .database and .agenda and .commit==$sha)' ; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::O Render não confirmou a versão esperada ${EXPECTED:0:7}."
+          exit 1
