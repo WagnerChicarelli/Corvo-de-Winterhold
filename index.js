@@ -41,7 +41,7 @@ client.on(Events.InteractionCreate,async i=>{
   }
   const audit=await client.channels.fetch('1581922200166867106');
   if(audit?.isTextBased())await audit.send({embeds:[{title:sub==='adicionar'?'🟢 Cargo atribuido':'🔴 Cargo removido',color:sub==='adicionar'?0x2ecc71:0xe74c3c,description:'**Responsavel:** <@'+i.user.id+'>\n**Membro:** <@'+target.id+'>\n**Cargo:** <@&'+role.id+'>\n**Acao:** '+sub,timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
-  await i.reply({content:(sub==='adicionar'?'Cargo atribuido':'Cargo removido')+': '+role.name+' '+(sub==='adicionar'?'para ':'de ')+'<@'+target.id+'>. O Corvo aplicara as regras de compatibilidade automaticamente.',flags:64});
+  await i.reply({embeds:[{title:sub==='adicionar'?'🎓 Cargo atribuído':'📜 Cargo removido',color:sub==='adicionar'?0x2ecc71:0xe74c3c,description:sub==='adicionar'?'**<@'+i.user.id+'>** atribuiu o cargo **'+role.name+'** a **<@'+target.id+'>**.':'**<@'+i.user.id+'>** removeu o cargo **'+role.name+'** de **<@'+target.id+'>**.',footer:{text:'Colégio de Winterhold • Registro de cargos'},timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
  }catch(e){console.error('Interaction failed:',e.code||e.name);if(i.isRepliable()&&!i.replied&&!i.deferred)await i.reply({content:'Nao foi possivel concluir. Verifique a hierarquia dos cargos do bot e tente novamente.',flags:64}).catch(()=>{});}
 });
 async function memberLog(m,joined,visitor){
@@ -62,6 +62,7 @@ checkDb();const timer=setInterval(checkDb,30000);
 client.login(token).catch(e=>{console.error('Login failed:',e.code||e.name);process.exit(1);});
 async function shutdown(){clearInterval(timer);client.destroy();server.close();if(pool)await pool.end();process.exit(0);}
 process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
+
 
 
 
