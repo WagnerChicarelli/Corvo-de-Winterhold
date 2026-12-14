@@ -71,6 +71,7 @@ client.on(Events.InteractionCreate,async i=>{
   const managerId=[ROLE_IDS.ARCH,ROLE_IDS.COUNCIL,ROLE_IDS.PROFESSOR].find(id=>actorRoleIds.includes(id));
   const allowed=isStaff?new Set(i.guild.roles.cache.filter(r=>r.id!==i.guild.id&&!r.managed).map(r=>r.id)):(managerId?roleSets[managerId]:null);
   if(!allowed){await i.reply({content:'Voce nao possui permissao para gerenciar cargos por este comando.',flags:64});return;}
+  if(sub==='adicionar'&&role.id==='1581897791112745080'&&!isStaff){await i.reply({content:'Somente a Staff pode indicar um membro como Candidato a Arquimago.',flags:64});return;}
   if(!allowed.has(role.id)){await i.reply({content:'Seu cargo nao pode atribuir ou remover esse cargo.',flags:64});return;}
   if(target.user.bot&&!isStaff){await i.reply({content:'Somente a Staff pode gerenciar cargos de bots.',flags:64});return;}
   if(target.id===i.user.id&&sub==='remover'&&!isStaff){await i.reply({content:'Voce nao pode remover esse cargo de si mesmo por este comando.',flags:64});return;}
