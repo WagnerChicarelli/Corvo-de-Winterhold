@@ -17,7 +17,8 @@ const roleSets={
   [ROLE_IDS.PROFESSOR]:new Set([ROLE_IDS.STUDENT,ROLE_IDS.LISTENER,ROLE_IDS.VISITOR,ROLE_IDS.NOVICE,ROLE_IDS.APPRENTICE,ROLE_IDS.ADEPT,ROLE_IDS.SPECIALIST,ROLE_IDS.MASTER,ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION])
 };
 const cargoCommand=new SlashCommandBuilder().setName('cargo').setDescription('Gerencia cargos acadêmicos do Colégio').addSubcommand(s=>s.setName('adicionar').setDescription('Atribui um cargo permitido').addUserOption(o=>o.setName('membro').setDescription('Membro que receberá o cargo').setRequired(true)).addRoleOption(o=>o.setName('cargo').setDescription('Cargo a atribuir').setRequired(true))).addSubcommand(s=>s.setName('remover').setDescription('Remove um cargo permitido').addUserOption(o=>o.setName('membro').setDescription('Membro do qual remover o cargo').setRequired(true)).addRoleOption(o=>o.setName('cargo').setDescription('Cargo a remover').setRequired(true)));
-client.once(Events.ClientReady,async c=>{try{const guild=await c.guilds.fetch(guildId);await guild.commands.create(new SlashCommandBuilder().setName('corvo').setDescription('Verifica o estado do Corvo de Winterhold').toJSON());await guild.commands.create(cargoCommand.toJSON());registered=true;console.log('Corvo conectado: '+c.user.tag+'; commands registered');}catch(e){console.error('Registration failed:',e.code||e.name);process.exit(1);}});
+const clearCommand=new SlashCommandBuilder().setName('clear').setDescription('Apaga mensagens enviadas nas ultimas horas neste canal (Staff)').addIntegerOption(o=>o.setName('horas').setDescription('Periodo em horas (1 a 336)').setMinValue(1).setMaxValue(336).setRequired(true));
+client.once(Events.ClientReady,async c=>{try{const guild=await c.guilds.fetch(guildId);await guild.commands.create(new SlashCommandBuilder().setName('corvo').setDescription('Verifica o estado do Corvo de Winterhold').toJSON());await guild.commands.create(cargoCommand.toJSON());await guild.commands.create(clearCommand.toJSON());registered=true;console.log('Corvo conectado: '+c.user.tag+'; commands registered');}catch(e){console.error('Registration failed:',e.code||e.name);process.exit(1);}});
 client.on(Events.InteractionCreate,async i=>{
  try{
   if(i.guildId!==guildId)return;
@@ -38,6 +39,29 @@ client.on(Events.InteractionCreate,async i=>{
    return;
   }
   if(!i.isChatInputCommand())return;
+  if(i.commandName==='clear'){
+   const actor=await i.guild.members.fetch(i.user.id);
+   if(!actor.roles.cache.has(ROLE_IDS.STAFF)){await i.reply({content:'Somente a Staff pode utilizar /clear.',ephemeral:true});return;}
+   if(!i.channel||!i.channel.isTextBased()||!i.channel.messages||!i.channel.bulkDelete){await i.reply({content:'Este comando so funciona em canais de texto compativeis.',ephemeral:true});return;}
+   if(!i.channel.permissionsFor(i.guild.members.me)?.has('ManageMessages')){await i.reply({content:'O Corvo precisa da permissao Gerenciar mensagens neste canal.',ephemeral:true});return;}
+   const hours=i.options.getInteger('horas',true);
+   const cutoff=Date.now()-hours*60*60*1000;
+   await i.deferReply({ephemeral:true});
+   let before,deletedCount=0,scanned=0,done=false;
+   while(!done){
+    const page=await i.channel.messages.fetch({limit:100,...(before?{before}:{})});
+    if(!page.size)break;
+    scanned+=page.size;
+    const recent=page.filter(m=>m.createdTimestamp>=cutoff);
+    const oldPage=page.filter(m=>m.createdTimestamp<cutoff);
+    if(recent.size){const result=await i.channel.bulkDelete(recent,true);deletedCount+=result.size;}
+    if(oldPage.size||page.size<100)done=true;
+    else before=page.last().id;
+   }
+   await i.editReply({content:'🧹 Foram apagadas **'+deletedCount+'** mensagem(ns) das últimas **'+hours+' hora(s)** neste canal.'});
+   console.log('/clear by '+i.user.id+' in '+i.channelId+': '+deletedCount+' messages, '+hours+'h, scanned '+scanned);
+   return;
+  }
   if(i.commandName==='corvo'){await i.reply({content:'O Corvo de Winterhold esta online.',flags:64});return;}
   if(i.commandName!=='cargo')return;
   const actor=i.member,sub=i.options.getSubcommand(),target=i.options.getMember('membro'),role=i.options.getRole('cargo');
