@@ -2,7 +2,7 @@
 const degrees=['1581897792643932211','1581897798515687586','1581897801988702348','1581897805247553606','1581897806212370442'];
 const schools=['1581897807164350544','1581897808120778803','1581897808703787222','1581897812596101120','1581897813296681152'];
 const STAFF='1581897774822068396',ARCH='1581897775904202862',COUNCIL='1581897777217019964',PROFESSOR='1581897781981741157',CANDIDATE='1581897791112745080',VISITOR='1581897788101361774',AUDIT='1581897924328038402';
-const exclusive=[...institutional,...degrees,...schools,CANDIDATE];
+const exclusive=[...institutional,COUNCIL,...degrees,...schools,CANDIDATE];
 function resolve(before,after){
  const removed=new Set();
  const added=(ids)=>ids.filter(id=>after.has(id)&&!before.has(id));
@@ -51,3 +51,4 @@ function install(client,guildId){
  });
 }
 module.exports={institutional,degrees,schools,exclusive,resolve,install,STAFF,ARCH,COUNCIL,PROFESSOR,CANDIDATE,VISITOR};
+
