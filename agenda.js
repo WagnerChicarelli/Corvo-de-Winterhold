@@ -178,6 +178,7 @@ async function ensurePanel(pool,channel){
 }
 const migrate=pool=>pool.query(readFileSync(join(__dirname,'agenda.sql'),'utf8'));
 function install(client,guild,pool){
+ const calendar=require('./calendar').install(client,guild,pool,schools,transaction);
  let busy=false,ready=false;
  async function tick(){
   if(!pool||busy||!client.isReady())return;
@@ -194,6 +195,7 @@ function install(client,guild,pool){
     await ensurePanel(pool,await get(PLAN));
     ready=true;
    }
+   void calendar.refresh();
    for(let j=0;j<12;j++)if(!await deliver(pool,guild,async(id,body)=>(await get(id)).send(body)))break;
   }catch(e){console.error('Agenda: serviço',e.code||e.name);}
   finally{busy=false;}
@@ -203,8 +205,8 @@ function install(client,guild,pool){
  timer.unref();
  client.on('interactionCreate',i=>{
   if(i.guildId===guild&&i.customId?.startsWith(prefix))
-   handle(i,pool,guild,tick).catch(e=>console.error('Agenda:',e.code||e.name));
+   handle(i,pool,guild,()=>{if(busy&&ready)void calendar.refresh();void tick();}).catch(e=>console.error('Agenda:',e.code||e.name));
  });
- return ()=>ready;
+ return Object.assign(()=>ready,{calendar:calendar.ready});
 }
 module.exports={install,parse,format,form,panel,allowed,change,deliver,notice,list,migrate,schools,ensurePanel,handle};

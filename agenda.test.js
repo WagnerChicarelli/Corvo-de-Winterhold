@@ -45,6 +45,10 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   const data={tema:'Teste',escola:'D',inicio:new Date(Date.now()+3600000)};
   const ctx={guild:'fake',actor:'1',roles,id:'0',version:'0',data};
   const saved=await a.change(api,ctx);
+  const cal=require('./calendar');
+  const read=async()=> (await cal.week(api,'fake',cal.monday(data.inicio),a.schools)).embeds[0].description;
+  const weekday=(+data.inicio-10800000)/86400000-cal.monday(data.inicio)<5;
+  if(weekday)assert.match(await read(),/Teste/);
   const log=[];
   const send=async(ch,msg)=>log.push([ch,msg.embeds[0].title]);
   const next=()=>a.deliver(api,ctx.guild,send);
@@ -54,6 +58,7 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   const edit={...ctx,id:saved.id,version:1,data:{...data,escola:'I'}};
   await a.change(api,edit);
   await assert.rejects(a.change(api,edit),/mudou/);
+  if(weekday)assert.match(await read(),/Ilusão/);
   await next();await next();
   assert.deepEqual(log.map(x=>x[0]),['D','D','I'].map(k=>a.schools[k][1]));
   await query("UPDATE public.corvo_avisos SET enviar=now() WHERE tipo='Lembrete'");
@@ -63,6 +68,7 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   assert.ok(await next());assert.ok(!await next());
   assert.match(log.at(-1)[1],/cancelada/);
   assert.equal((await a.list(api,'fake','1',roles,0)).components.length,0);
+  assert.doesNotMatch(await read(),/Teste/);
   let sent=0;
   const channel={id:'fake',messages:{fetch:async id=>assert.equal(id,'10')},send:async()=>{sent++;return {id:'10'}}};
   await a.ensurePanel(api,channel);await a.ensurePanel(api,channel);

@@ -1,0 +1,45 @@
+const test=require('node:test'),assert=require('node:assert/strict');
+const {monday,week,navigate,permissions}=require('./calendar');
+const {schools}=require('./agenda');
+const {PermissionFlagsBits:P}=require('discord.js');
+const start=monday(new Date('2026-12-14T03:00:00Z'));
+const empty={query:async()=>({rows:[]})};
+test('virada em Brasília e semana vazia',async()=>{
+ assert.equal(monday(new Date('2026-12-14T02:59:59Z')),start-7);
+ const view=await week(empty,'g',start,schools);
+ assert.match(view.embeds[0].title,/14\/12\/2026 a 18\/12\/2026/);
+ assert.equal(view.embeds[0].description.match(/Sem aulas/g).length,5);
+});
+test('muitas aulas, horário local, tema e professor sem ping',async()=>{
+ const rows=Array.from({length:90},(_,j)=>({inicio:new Date(start*86400000+10800000+j*60000),tema:'x'.repeat(100),professor:'123',escola:'A'}));
+ const db={query:async()=>({rows})};
+ let total=0;
+ for(let p=0;p<10;p++){
+  const body=await week(db,'g',start,schools,p);
+  assert.deepEqual(body.allowed_mentions.parse,[]);
+  const text=body.embeds[0].description;
+  assert.ok(text.length<=4096);
+  if(!p)assert.match(text,/00:00.*Alteração.*xxx.*<@123>/);
+  total+=text.match(/<@123>/g).length;
+  if(!body.components[0].components.some(c=>c.label==='Mais aulas'))break;
+ }
+ assert.equal(total,90);
+});
+test('consulta privada e navegação sem editar o painel',async()=>{
+ for(const ephemeral of [true,false]){
+  let deferred=false;
+  const i={customId:'week:'+(start+7)+':0',message:{flags:{has:()=>ephemeral}},
+   deferReply:async o=>{assert.equal(o.flags,64);assert.ok(!ephemeral);deferred=true;},
+   deferUpdate:async()=>{assert.ok(ephemeral);deferred=true;},
+   editReply:async b=>{assert.ok(deferred);assert.match(b.embeds[0].title,/21\/12\/2026/);}};
+  await navigate(i,empty,'g',schools);
+ }
+});
+test('visibilidade herdada, escrita restrita',()=>{
+ const mask=P.SendMessages|P.CreatePublicThreads|P.CreatePrivateThreads|P.AddReactions|P.SendMessagesInThreads;
+ const list=permissions({guild_id:'g',permission_overwrites:[{id:'g',type:0,allow:'0',deny:String(P.ViewChannel)},{id:'student',type:0,allow:String(P.ViewChannel|mask),deny:'0'}]},'bot');
+ assert.ok(BigInt(list[0].deny)&P.ViewChannel);
+ assert.ok(BigInt(list[1].allow)&P.ViewChannel);
+ for(const o of list.slice(0,2)){assert.equal(BigInt(o.allow)&mask,0n);assert.equal(BigInt(o.deny)&mask,mask);}
+ for(const o of list.slice(2))assert.ok(BigInt(o.allow)&P.SendMessages);
+});
