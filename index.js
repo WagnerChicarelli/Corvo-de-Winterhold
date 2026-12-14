@@ -1,7 +1,7 @@
 require('dotenv').config({quiet:true});
 const http=require('node:http');
 const {Client,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261214.4';
+const BUILD_NUMBER='20261214.5';
 const GIT_COMMIT=(process.env.RENDER_GIT_COMMIT||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
@@ -33,13 +33,15 @@ client.on(Events.InteractionCreate,async i=>{
    const selected=i.values[0];
    const schoolIds=[ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION];
    if(!schoolIds.includes(selected)){await i.reply({content:'Escola invalida.',ephemeral:true});return;}
-   const oldSchools=schoolIds.filter(id=>member.roles.cache.has(id)&&id!==selected);
-   if(oldSchools.length)await member.roles.remove(oldSchools,'Corvo: substituicao de escola escolhida pelo estudante');
-   if(!member.roles.cache.has(selected))await member.roles.add(selected,'Corvo: escola escolhida pelo estudante');
-   const school=await i.guild.roles.fetch(selected);
-   const audit=await client.channels.fetch('1581922200166867106');
-   if(audit?.isTextBased())await audit.send({embeds:[{title:'🏫 Escola escolhida',color:0x5865f2,description:'**Membro:** <@'+member.id+'>\n**Escola:** <@&'+selected+'>',timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
-   await i.reply({content:'Sua escola foi definida como **'+school.name+'**. Se escolher outra futuramente, esta afiliaçao sera substituida.',ephemeral:true});
+   await i.deferUpdate();
+   try {
+    const oldSchools=schoolIds.filter(id=>member.roles.cache.has(id)&&id!==selected);
+    if(!member.roles.cache.has(selected))await member.roles.add(selected,'Corvo: escola escolhida');
+    for(const id of oldSchools)await member.roles.remove(id,'Corvo: substituicao de escola');
+    const verified=await i.guild.members.fetch({user:i.user.id,force:true});
+    if(!verified.roles.cache.has(selected)||schoolIds.some(id=>id!==selected&&verified.roles.cache.has(id)))throw new Error('School assignment not retained');
+    if(oldSchools.length||!member.roles.cache.has(selected))console.log('School selection completed');
+   }catch(e){console.error('School selection failed:',e.code||e.message);await i.followUp({content:'Nao foi possivel atribuir a escola. Procure a Staff.',flags:64}).catch(()=>{});}
    return;
   }
   if(!i.isChatInputCommand())return;
