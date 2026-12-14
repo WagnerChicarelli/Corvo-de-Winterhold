@@ -25,7 +25,8 @@ client.on(Events.InteractionCreate,async i=>{
   if(i.isStringSelectMenu()&&i.customId==='school_choice'){
    if(i.channelId!=='1581932194308563085'){await i.reply({content:'Este menu nao esta ativo neste canal.',ephemeral:true});return;}
    const member=await i.guild.members.fetch(i.user.id);
-   if(!member.roles.cache.has(ROLE_IDS.STUDENT)||member.roles.cache.has('1581897789636354229')){await i.reply({content:'A escolha de escola esta disponivel somente para estudantes ativos do Colegio.',ephemeral:true});return;}
+   const eligible=[ROLE_IDS.STUDENT,ROLE_IDS.RESEARCHER,ROLE_IDS.PROFESSOR,ROLE_IDS.COUNCIL,ROLE_IDS.ARCH,ROLE_IDS.STAFF];
+   if(!eligible.some(id=>member.roles.cache.has(id))||member.roles.cache.has('1581897789636354229')){await i.reply({content:'A escolha de escola esta disponivel para membros a partir de Estudante, exceto membros Suspensos.',ephemeral:true});return;}
    const selected=i.values[0];
    const schoolIds=[ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION];
    if(!schoolIds.includes(selected)){await i.reply({content:'Escola invalida.',ephemeral:true});return;}
@@ -34,7 +35,7 @@ client.on(Events.InteractionCreate,async i=>{
    if(!member.roles.cache.has(selected))await member.roles.add(selected,'Corvo: escola escolhida pelo estudante');
    const school=await i.guild.roles.fetch(selected);
    const audit=await client.channels.fetch('1581922200166867106');
-   if(audit?.isTextBased())await audit.send({embeds:[{title:'🏫 Escola escolhida',color:0x5865f2,description:'**Estudante:** <@'+member.id+'>\n**Escola:** <@&'+selected+'>',timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
+   if(audit?.isTextBased())await audit.send({embeds:[{title:'🏫 Escola escolhida',color:0x5865f2,description:'**Membro:** <@'+member.id+'>\n**Escola:** <@&'+selected+'>',timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
    await i.reply({content:'Sua escola foi definida como **'+school.name+'**. Se escolher outra futuramente, esta afiliaçao sera substituida.',ephemeral:true});
    return;
   }
