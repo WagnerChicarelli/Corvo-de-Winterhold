@@ -25,9 +25,11 @@ await channel.send({embeds:[{title:joined?'\u{1F7E2} Entrada de membro':'\u{1F53
 client.on(Events.GuildMemberAdd,async m=>{if(m.guild.id!==guildId||m.user.bot)return;let visitor=false;try{await m.roles.add('1581897788101361774','Automatic visitor role');visitor=true;}catch(e){console.error('Visitor assignment failed:',e.code||e.name);}await memberLog(m,true,visitor);});
 client.on(Events.GuildMemberRemove,async m=>{if(m.guild.id===guildId&&!m.user.bot)await memberLog(m,false,false);});
 client.on(Events.Error,e=>console.error('Discord error:',e.code||e.name));
+require('./exclusive-roles').install(client,guildId);
 checkDb();const timer=setInterval(checkDb,30000);
 client.login(token).catch(e=>{console.error('Login failed:',e.code||e.name);process.exit(1);});
 async function shutdown(){clearInterval(timer);client.destroy();server.close();if(pool)await pool.end();process.exit(0);}
 process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
+
 
 
