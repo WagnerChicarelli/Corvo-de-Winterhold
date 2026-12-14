@@ -1,13 +1,14 @@
-﻿require('dotenv').config({quiet:true});
+require('dotenv').config({quiet:true});
 const http=require('node:http');
 const {Client,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261214.1';
+const BUILD_NUMBER='20261214.3';
 const GIT_COMMIT=(process.env.RENDER_GIT_COMMIT||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers]});
 let pool,dbReady=false,registered=false,checking=false;
 try{pool=require('./db');}catch(e){console.error('Database configuration unavailable:',e.code||e.name);}
+require('./exclusive-roles').install(client,guildId,pool); // Academic hierarchy, degree, school and suspension rules
 async function checkDb(){if(!pool||checking)return;checking=true;try{await pool.query({text:'SELECT 1',query_timeout:5000});if(!dbReady)console.log('Database connected');dbReady=true;}catch(e){dbReady=false;console.error('Database check failed:',e.code||e.name);}finally{checking=false;}}
 const server=http.createServer((req,res)=>{if(req.url!=='/health'&&req.url!=='/'){res.writeHead(404);return res.end();}const discord=client.isReady()&&registered;const healthy=discord&&dbReady;res.writeHead(healthy?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({status:healthy?'ok':'degraded',discord,database:dbReady,build:BUILD_NUMBER,commit:GIT_COMMIT}));});
 server.listen(Number(process.env.PORT||10000),'0.0.0.0',()=>console.log('HTTP listening'));
@@ -25,20 +26,7 @@ client.on(Events.InteractionCreate,async i=>{
  try{
   if(i.guildId!==guildId)return;
   if(i.isStringSelectMenu()&&i.customId==='school_choice'){
-   if(i.channelId!=='1581932194308563085'){await i.reply({content:'Este menu nao esta ativo neste canal.',ephemeral:true});return;}
-   const member=await i.guild.members.fetch(i.user.id);
-   const eligible=[ROLE_IDS.STUDENT,ROLE_IDS.RESEARCHER,ROLE_IDS.PROFESSOR,ROLE_IDS.COUNCIL,ROLE_IDS.ARCH,ROLE_IDS.STAFF];
-   if(!eligible.some(id=>member.roles.cache.has(id))||member.roles.cache.has('1581897789636354229')){await i.reply({content:'A escolha de escola esta disponivel para membros a partir de Estudante, exceto membros Suspensos.',ephemeral:true});return;}
-   const selected=i.values[0];
-   const schoolIds=[ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION];
-   if(!schoolIds.includes(selected)){await i.reply({content:'Escola invalida.',ephemeral:true});return;}
-   const oldSchools=schoolIds.filter(id=>member.roles.cache.has(id)&&id!==selected);
-   if(oldSchools.length)await member.roles.remove(oldSchools,'Corvo: substituicao de escola escolhida pelo estudante');
-   if(!member.roles.cache.has(selected))await member.roles.add(selected,'Corvo: escola escolhida pelo estudante');
-   const school=await i.guild.roles.fetch(selected);
-   const audit=await client.channels.fetch('1581922200166867106');
-   if(audit?.isTextBased())await audit.send({embeds:[{title:'🏫 Escola escolhida',color:0x5865f2,description:'**Membro:** <@'+member.id+'>\n**Escola:** <@&'+selected+'>',timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
-   await i.reply({content:'Sua escola foi definida como **'+school.name+'**. Se escolher outra futuramente, esta afiliaçao sera substituida.',ephemeral:true});
+   await i.reply({content:'A equipe agora atribui as escolas manualmente. Solicite a alteração à Staff.',flags:64});
    return;
   }
   if(!i.isChatInputCommand())return;
@@ -89,18 +77,7 @@ client.on(Events.InteractionCreate,async i=>{
   await i.reply({embeds:[{title:sub==='adicionar'?'🎓 Cargo atribuído':'📜 Cargo removido',color:sub==='adicionar'?0x2ecc71:0xe74c3c,description:sub==='adicionar'?'**<@'+i.user.id+'>** atribuiu o cargo **'+role.name+'** a **<@'+target.id+'>**.':'**<@'+i.user.id+'>** removeu o cargo **'+role.name+'** de **<@'+target.id+'>**.',footer:{text:'Colégio de Winterhold • Registro de cargos'},timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
  }catch(e){console.error('Interaction failed:',e.code||e.name);if(i.isRepliable()&&!i.replied&&!i.deferred)await i.reply({content:'Nao foi possivel concluir. Verifique a hierarquia dos cargos do bot e tente novamente.',flags:64}).catch(()=>{});}
 });
-async function memberLog(m,joined,visitor){
-try{
-const channel=await client.channels.fetch(joined?'1581914941080739963':'1581915146647900310');
-const roles=m.roles.cache.filter(r=>r.id!==m.guild.id).map(r=>r.name).join(', ');
-const fields=[{name:'ID',value:m.id},{name:'Conta criada',value:'<t:'+Math.floor(m.user.createdTimestamp/1000)+':F>'}];
-if(joined)fields.push({name:'Cargo Visitante',value:visitor?'Atribuido':'Falha na atribuicao'});
-else{fields.push({name:'Cargos',value:roles.slice(0,1024)||'Nenhum ou indisponivel'});if(m.joinedTimestamp)fields.push({name:'Entrada no servidor',value:'<t:'+Math.floor(m.joinedTimestamp/1000)+':F>'},{name:'Permanencia',value:Math.floor((Date.now()-m.joinedTimestamp)/86400000)+' dia(s)'});}
-await channel.send({embeds:[{title:joined?'\u{1F7E2} Entrada de membro':'\u{1F534} Saida de membro',description:'<@'+m.id+'> | '+m.user.tag,color:joined?0x2ecc71:0xe74c3c,fields,timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
-}catch(e){console.error('Member log failed:',e.code||e.name);}
-}
-client.on(Events.GuildMemberAdd,async m=>{if(m.guild.id!==guildId||m.user.bot)return;let visitor=false;try{await m.roles.add('1581897788101361774','Automatic visitor role');visitor=true;}catch(e){console.error('Visitor assignment failed:',e.code||e.name);}await memberLog(m,true,visitor);});
-client.on(Events.GuildMemberRemove,async m=>{if(m.guild.id===guildId&&!m.user.bot)await memberLog(m,false,false);});
+// O Dyno atribui Visitante. O Sapphire registra entradas, saídas e alterações de cargos.
 client.on(Events.Error,e=>console.error('Discord error:',e.code||e.name));
 let lastGatewayReadyAt=0,disconnectedAt=0;
 client.on('shardDisconnect',(event,shardId)=>{disconnectedAt=disconnectedAt||Date.now();console.warn('Discord gateway disconnected; shard '+shardId+'; code '+(event?.code||'unknown')+'. Discord.js will attempt to reconnect.');});
@@ -108,12 +85,13 @@ client.on('shardReconnecting',shardId=>console.warn('Discord gateway reconnectin
 client.on('shardReady',shardId=>{lastGatewayReadyAt=Date.now();disconnectedAt=0;console.log('Discord gateway ready; shard '+shardId);});
 client.on('shardResume',(shardId,replayed)=>{lastGatewayReadyAt=Date.now();disconnectedAt=0;console.log('Discord gateway session resumed; shard '+shardId+'; replayed '+replayed+' events.');});
 client.on('shardError',(error,shardId)=>console.error('Discord gateway shard error; shard '+shardId+':',error.code||error.name));
-require('./exclusive-roles').install(client,guildId,pool);
+// Academic reconciliation is installed above.
 checkDb();const timer=setInterval(checkDb,30000);
 const gatewayWatchdog=setInterval(()=>{if(client.isReady()){disconnectedAt=0;lastGatewayReadyAt=Date.now();return;}if(!lastGatewayReadyAt)return;if(!disconnectedAt)disconnectedAt=Date.now();if(Date.now()-disconnectedAt>=180000){console.error('Discord gateway unavailable for 3 minutes; exiting so Render can restart the service.');process.exit(1);}},30000);
 client.login(token).catch(e=>{console.error('Login failed:',e.code||e.name);process.exit(1);});
 async function shutdown(){clearInterval(timer);clearInterval(gatewayWatchdog);client.destroy();server.close();if(pool)await pool.end();process.exit(0);}
 process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
+
 
 
 
