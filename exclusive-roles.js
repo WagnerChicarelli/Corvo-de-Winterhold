@@ -15,7 +15,7 @@ function getDemotionAdds(before,after){
  const added=[];
  if(before.has(ARCH)&&!after.has(ARCH)){if(!after.has(COUNCIL))added.push(COUNCIL);return added;}
  if(before.has(COUNCIL)&&!after.has(COUNCIL)){if(!after.has(PROFESSOR))added.push(PROFESSOR);return added;}
- if(before.has(PROFESSOR)&&!after.has(PROFESSOR)){if(!after.has(STUDENT))added.push(STUDENT);return added;}
+ if(before.has(PROFESSOR)&&!after.has(PROFESSOR)&&!after.has(COUNCIL)&&!after.has(ARCH)){if(!after.has(STUDENT))added.push(STUDENT);return added;}
  return added;
 }
 function resolve(before,after){
@@ -50,6 +50,7 @@ function resolve(before,after){
  if(newProfessor&&after.has(NOVICE))removed.add(NOVICE);
  const newCouncil=!before.has(COUNCIL)&&after.has(COUNCIL);
  const newArch=!before.has(ARCH)&&after.has(ARCH);
+ if((newCouncil||newArch)&&after.has(STUDENT))removed.add(STUDENT);
  if(newCouncil&&after.has(ARCH))removed.add(ARCH);
  if(newArch&&after.has(COUNCIL))removed.add(COUNCIL);
  return [...removed];
@@ -123,7 +124,10 @@ function install(client,guildId,pool){
    const hasResearcher=currentIds.has(RESEARCHER);
    const hasResearcherParent=[STUDENT,PROFESSOR,COUNCIL,ARCH].some(id=>currentIds.has(id)||add.includes(id));
    if(hasResearcher&&!hasResearcherParent)remove.push(RESEARCHER);
-   const hasProfessorOrAbove=SENIOR_ACADEMIC.some(id=>currentIds.has(id));
+   const hasProfessorOrAbove=SENIOR_ACADEMIC.some(id=>currentIds.has(id)||add.includes(id));
+   if(!hasStaff&&!currentIds.has(SUSPENDED)){
+    if((currentIds.has(COUNCIL)||add.includes(COUNCIL)||currentIds.has(ARCH)||add.includes(ARCH))&&!currentIds.has(PROFESSOR)&&!add.includes(PROFESSOR))add.push(PROFESSOR);
+   }
    const hasAnyDegree=degrees.some(id=>currentIds.has(id));
    if(!hasStaff&&!currentIds.has(SUSPENDED)&&hasProfessorOrAbove){
     for(const id of degrees)if(id!==MASTER&&currentIds.has(id))remove.push(id);
