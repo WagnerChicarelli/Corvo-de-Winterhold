@@ -1,7 +1,7 @@
 require('dotenv').config({quiet:true});
 const http=require('node:http');
 const {Client,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261214.3';
+const BUILD_NUMBER='20261214.4';
 const GIT_COMMIT=(process.env.RENDER_GIT_COMMIT||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
@@ -26,7 +26,20 @@ client.on(Events.InteractionCreate,async i=>{
  try{
   if(i.guildId!==guildId)return;
   if(i.isStringSelectMenu()&&i.customId==='school_choice'){
-   await i.reply({content:'A equipe agora atribui as escolas manualmente. Solicite a alteração à Staff.',flags:64});
+   if(i.channelId!=='1581932194308563085'){await i.reply({content:'Este menu nao esta ativo neste canal.',ephemeral:true});return;}
+   const member=await i.guild.members.fetch({user:i.user.id,force:true});
+   const eligible=[ROLE_IDS.STUDENT,ROLE_IDS.RESEARCHER,ROLE_IDS.PROFESSOR,ROLE_IDS.COUNCIL,ROLE_IDS.ARCH,ROLE_IDS.STAFF];
+   if(!eligible.some(id=>member.roles.cache.has(id))||member.roles.cache.has('1581897789636354229')){await i.reply({content:'A escolha de escola esta disponivel para membros a partir de Estudante, exceto membros Suspensos.',ephemeral:true});return;}
+   const selected=i.values[0];
+   const schoolIds=[ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION];
+   if(!schoolIds.includes(selected)){await i.reply({content:'Escola invalida.',ephemeral:true});return;}
+   const oldSchools=schoolIds.filter(id=>member.roles.cache.has(id)&&id!==selected);
+   if(oldSchools.length)await member.roles.remove(oldSchools,'Corvo: substituicao de escola escolhida pelo estudante');
+   if(!member.roles.cache.has(selected))await member.roles.add(selected,'Corvo: escola escolhida pelo estudante');
+   const school=await i.guild.roles.fetch(selected);
+   const audit=await client.channels.fetch('1581922200166867106');
+   if(audit?.isTextBased())await audit.send({embeds:[{title:'🏫 Escola escolhida',color:0x5865f2,description:'**Membro:** <@'+member.id+'>\n**Escola:** <@&'+selected+'>',timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
+   await i.reply({content:'Sua escola foi definida como **'+school.name+'**. Se escolher outra futuramente, esta afiliaçao sera substituida.',ephemeral:true});
    return;
   }
   if(!i.isChatInputCommand())return;
