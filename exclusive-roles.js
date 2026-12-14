@@ -81,9 +81,12 @@ function install(client,guildId,pool){
    else remove=resolve(before,new Set(fresh.roles.cache.keys()));
    remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&(fresh.roles.cache.has(SUSPENDED)?id!==SUSPENDED:id!==STAFF));
    const add=[];
-   if(lostStaff&&!hasStaff&&!fresh.roles.cache.has(VISITOR))add.push(VISITOR);
-   if(lostSenior&&!seniorRoles.some(id=>fresh.roles.cache.has(id))&&!hasStaff&&!fresh.roles.cache.has(SUSPENDED)&&!fresh.roles.cache.has(VISITOR))add.push(VISITOR);
-   if(!hasStaff&&!fresh.roles.cache.has(SUSPENDED)&&shouldAssignNovice(before,new Set(fresh.roles.cache.keys()))&&!fresh.roles.cache.has(NOVICE))add.push(NOVICE);
+   const currentIds=new Set(fresh.roles.cache.keys());
+   const hasSenior=seniorRoles.some(id=>currentIds.has(id));
+   if(!hasStaff&&!currentIds.has(SUSPENDED)&&lostSenior&&!hasSenior&&!currentIds.has(LISTENER))add.push(LISTENER);
+   else if(!hasStaff&&!currentIds.has(SUSPENDED)&&!lostSenior&&currentIds.size===1&&!currentIds.has(VISITOR))add.push(VISITOR);
+   if(lostStaff&&!hasStaff&&!currentIds.has(SUSPENDED)&&!add.includes(VISITOR)&&!add.includes(LISTENER))add.push(VISITOR);
+   if(!hasStaff&&!currentIds.has(SUSPENDED)&&shouldAssignNovice(before,currentIds)&&!currentIds.has(NOVICE))add.push(NOVICE);
    if(remove.length)await fresh.roles.remove(remove,'Corvo: enforce role compatibility');
    if(add.length&&!fresh.roles.cache.has(SUSPENDED))await fresh.roles.add(add,'Corvo: visitor/Novato after role transition');
   }).catch(e=>console.error('Role compatibility failed:',e.code||e.name));
