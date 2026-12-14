@@ -15,16 +15,20 @@ function resolve(before,after){
  const removed=new Set();
  const newListener=!before.has(LISTENER)&&after.has(LISTENER);
  const newVisitor=!before.has(VISITOR)&&after.has(VISITOR);
- if(before.has(VISITOR)&&after.has(VISITOR)){
-  const gainedAbove=[...after].some(id=>id!==VISITOR&&!before.has(id)&&id!==LISTENER&&id!==SUSPENDED);
-  if(gainedAbove)removed.add(VISITOR);
-  else for(const id of after)if(id!==VISITOR)removed.add(id);
-  return [...removed];
+ if(after.has(LISTENER)&&after.has(VISITOR)){
+  removed.add(VISITOR);
+  if(!before.has(LISTENER))return [...removed];
  }
  if(before.has(LISTENER)&&after.has(LISTENER)){
   const gainedAbove=[...after].some(id=>id!==LISTENER&&!before.has(id)&&id!==VISITOR&&id!==SUSPENDED);
   if(gainedAbove)removed.add(LISTENER);
   else for(const id of after)if(id!==LISTENER)removed.add(id);
+  return [...removed];
+ }
+ if(before.has(VISITOR)&&after.has(VISITOR)){
+  const gainedAbove=[...after].some(id=>id!==VISITOR&&!before.has(id)&&id!==LISTENER&&id!==SUSPENDED);
+  if(gainedAbove)removed.add(VISITOR);
+  else for(const id of after)if(id!==VISITOR)removed.add(id);
   return [...removed];
  }
  if(after.has(LISTENER)||after.has(VISITOR)){

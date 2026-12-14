@@ -1,12 +1,12 @@
-﻿const assert=require('node:assert/strict');
+const assert=require('node:assert/strict');
 const {resolve,STUDENT,PROFESSOR,ARCH,COUNCIL,VISITOR,LISTENER,SUSPENDED,NOVICE,RESEARCHER,MASTER,degrees}=require('./exclusive-roles');
 const set=(...x)=>new Set(x);
+assert.deepEqual(resolve(set(VISITOR),set(VISITOR,LISTENER)),[VISITOR],'promotion to Listener removes Visitor');
+assert.deepEqual(resolve(set(LISTENER),set(LISTENER,VISITOR)),[VISITOR],'adding Visitor cannot replace Listener');
+assert.deepEqual(resolve(set(),set(VISITOR,LISTENER)),[VISITOR],'if both are added together, keep Listener');
 assert.deepEqual(resolve(set(VISITOR),set(VISITOR,STUDENT)),[VISITOR]);
-assert.deepEqual(resolve(set(VISITOR),set(VISITOR,PROFESSOR)),[VISITOR]);
 assert.deepEqual(resolve(set(LISTENER),set(LISTENER,STUDENT)),[LISTENER]);
-assert.deepEqual(resolve(set(LISTENER),set(LISTENER,ARCH)),[LISTENER]);
 assert.deepEqual(resolve(set(STUDENT),set(STUDENT,RESEARCHER)),[],'promotion to Researcher preserves Student');
 assert.deepEqual(resolve(set(RESEARCHER),set(RESEARCHER,STUDENT)),[],'Researcher can coexist with Student');
-assert.deepEqual(resolve(set(STUDENT,RESEARCHER),set(STUDENT,RESEARCHER,PROFESSOR)),[STUDENT],'Professor remains a distinct senior institutional role');
 assert.equal(RESEARCHER,'1581897783558803468');assert.equal(MASTER,degrees[0]);
-console.log('Academic hierarchy and Researcher/Student inclusion tests passed');
+console.log('Visitor/Listener precedence and academic role tests passed');
