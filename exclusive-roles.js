@@ -11,6 +11,14 @@ const STAFF='1581897774822068396',ARCH='1581897775904202862',COUNCIL='1581897777
 const exclusive=[...institutional,COUNCIL,PROFESSOR,...degrees,...schools,CANDIDATE];
 const managed=new Set([...exclusive,STAFF]);
 function shouldAssignNovice(before,after){return !before.has(STUDENT)&&after.has(STUDENT)&&!after.has(PROFESSOR)&&!degrees.some(id=>after.has(id));}
+function getDemotionAdds(before,after){
+ const added=[];
+ if(before.has(ARCH)&&!after.has(ARCH)){if(!after.has(COUNCIL))added.push(COUNCIL);return added;}
+ if(before.has(COUNCIL)&&!after.has(COUNCIL)){if(!after.has(PROFESSOR))added.push(PROFESSOR);return added;}
+ if(before.has(PROFESSOR)&&!after.has(PROFESSOR)){if(!after.has(STUDENT))added.push(STUDENT);return added;}
+ if(before.has(STUDENT)&&!after.has(STUDENT)&&!after.has(RESEARCHER)){if(!after.has(LISTENER))added.push(LISTENER);return added;}
+ return added;
+}
 function resolve(before,after){
  const removed=new Set();
  const newListener=!before.has(LISTENER)&&after.has(LISTENER);
@@ -106,10 +114,10 @@ function install(client,guildId,pool){
    else remove=resolve(before,new Set(fresh.roles.cache.keys()));
    const exclusiveAnchor=fresh.roles.cache.has(SUSPENDED)?SUSPENDED:fresh.roles.cache.has(LISTENER)?LISTENER:fresh.roles.cache.has(VISITOR)?VISITOR:null;
    remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&id!==STAFF&&id!==SUSPENDED);
-   const add=[];
+   const add=getDemotionAdds(before,new Set(fresh.roles.cache.keys()));
    const currentIds=new Set(fresh.roles.cache.keys());
    const hasSenior=seniorRoles.some(id=>currentIds.has(id));
-   if(!hasStaff&&!currentIds.has(SUSPENDED)&&lostSenior&&!hasSenior&&!currentIds.has(LISTENER))add.push(LISTENER);
+   if(!hasStaff&&!currentIds.has(SUSPENDED)&&lostSenior&&!hasSenior&&!currentIds.has(LISTENER)&&!add.length)add.push(LISTENER);
    else if(!hasStaff&&!currentIds.has(SUSPENDED)&&!lostSenior&&currentIds.size===1&&!currentIds.has(VISITOR))add.push(VISITOR);
    if(lostStaff&&!hasStaff&&!currentIds.has(SUSPENDED)&&!add.includes(VISITOR)&&!add.includes(LISTENER))add.push(VISITOR);
    const hasResearcher=currentIds.has(RESEARCHER);
@@ -128,7 +136,7 @@ function install(client,guildId,pool){
   queues.set(key,task);task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
  });
 }
-module.exports={institutional,degrees,schools,exclusive,managed,resolve,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
+module.exports={institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
 
 
 
