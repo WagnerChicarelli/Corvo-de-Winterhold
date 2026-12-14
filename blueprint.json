@@ -1,0 +1,134 @@
+{
+  "roles": [
+    "Staff",
+    "Arquimago",
+    "Conselheiro",
+    "Professor",
+    "Pesquisador",
+    "Estudante",
+    "Ouvinte",
+    "Visitante",
+    "Suspenso",
+    "Candidato a Arquimago",
+    "Grau: Mestre",
+    "Grau: Especialista",
+    "Grau: Adepto",
+    "Grau: Aprendiz",
+    "Grau: Novato",
+    "Escola • Destruição",
+    "Escola • Conjuração",
+    "Escola • Restauração",
+    "Escola • Ilusão",
+    "Escola • Alteração"
+  ],
+  "categories": [
+    {
+      "name": "📜 GERAL E INFORMAÇÕES",
+      "channels": [
+        "avisos",
+        "sobre-o-colégio",
+        "regras-e-conduta",
+        "cargos-e-graus",
+        "cronograma-de-aulas",
+        "eleição-do-arquimago"
+      ]
+    },
+    {
+      "name": "🏛️ RECEPÇÃO E ADMISSÃO",
+      "channels": [
+        "recepção",
+        "inscrição-no-colégio",
+        "solicitações",
+        "admissões-e-convites"
+      ]
+    },
+    {
+      "name": "⚖️ CONSELHO DE WINTERHOLD",
+      "channels": [
+        "corvo-do-conselho",
+        "atas-e-deliberações",
+        "disciplina-e-recursos",
+        "lançamento-de-pontos-da-taça",
+        "planejamento-de-eventos",
+        "reunião-do-conselho"
+      ]
+    },
+    {
+      "name": "🧑‍🏫 DIRETORIA E PROFESSORES",
+      "channels": [
+        "planejamento-das-aulas",
+        "avaliações-e-presenças",
+        "registro-de-aulas",
+        "concessão-de-graus",
+        "mural-dos-professores",
+        "sala-dos-professores"
+      ]
+    },
+    {
+      "name": "🎓 ÁREA DOS ESTUDANTES",
+      "channels": [
+        "chat-do-colégio",
+        "dúvidas-e-estudos",
+        "trabalhos-em-andamento",
+        "taça-das-escolas",
+        "sala-de-estudos"
+      ]
+    },
+    {
+      "name": "📚 ARCANAЕUM — BIBLIOTECA E ACERVO",
+      "channels": [
+        "entrada-de-trabalhos",
+        "artigos-arcanos",
+        "relatórios-de-campo",
+        "tratados-arcanos",
+        "bestiários-e-atlas",
+        "arquivo-publicado"
+      ]
+    },
+    {
+      "name": "🔥 ESCOLAS DE MAGIA",
+      "channels": [
+        "destruição・corvo",
+        "destruição・aula",
+        "conjuração・corvo",
+        "conjuração・aula",
+        "restauração・corvo",
+        "restauração・aula",
+        "ilusão・corvo",
+        "ilusão・aula",
+        "alteração・corvo",
+        "alteração・aula",
+        "materiais-das-escolas"
+      ]
+    },
+    {
+      "name": "🔒 THE MIDDEN — ÁREA RESTRITA",
+      "channels": [
+        "corvo-obscuro",
+        "registros-restritos",
+        "experimentos-autorizados",
+        "câmara-ritualística"
+      ]
+    },
+    {
+      "name": "🍺 OFF-RP / COMUNIDADE",
+      "channels": [
+        "chat-português",
+        "chat-español",
+        "sugestões",
+        "taberna-off-rp",
+        "conversa-geral"
+      ]
+    },
+    {
+      "name": "🛡️ STAFF — MODERAÇÃO",
+      "channels": [
+        "registro-de-ocorrências",
+        "histórico-de-moderação",
+        "auditoria-de-cargos-e-permissões",
+        "configuração-do-servidor",
+        "reunião-da-staff"
+      ]
+    }
+  ]
+}
