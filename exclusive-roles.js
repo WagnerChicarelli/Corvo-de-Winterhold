@@ -11,6 +11,13 @@ const managed=new Set([...exclusive,STAFF]);
 function shouldAssignNovice(before,after){return !before.has(STUDENT)&&after.has(STUDENT)&&!after.has(PROFESSOR)&&!degrees.some(id=>after.has(id));}
 function resolve(before,after){
  const removed=new Set();
+ const newListener=!before.has(LISTENER)&&after.has(LISTENER);
+ const newVisitor=!before.has(VISITOR)&&after.has(VISITOR);
+ if(after.has(LISTENER)||after.has(VISITOR)){
+  const anchor=before.has(LISTENER)?LISTENER:before.has(VISITOR)?VISITOR:newListener?LISTENER:newVisitor?VISITOR:after.has(LISTENER)?LISTENER:VISITOR;
+  for(const id of after)if(id!==anchor)removed.add(id);
+  return [...removed];
+ }
  const process=ids=>{const added=ids.filter(id=>after.has(id)&&!before.has(id));if(added.length===1)for(const id of ids)if(id!==added[0]&&after.has(id))removed.add(id);};
  process(institutional);process(degrees);process(schools);
  const newProfessor=!before.has(PROFESSOR)&&after.has(PROFESSOR);
@@ -79,7 +86,8 @@ function install(client,guildId,pool){
    if(fresh.roles.cache.has(SUSPENDED))remove=fresh.roles.cache.filter(role=>role.id!==fresh.guild.id&&role.id!==SUSPENDED).map(role=>role.id);
    else if(hasStaff)remove=exclusive.filter(id=>fresh.roles.cache.has(id));
    else remove=resolve(before,new Set(fresh.roles.cache.keys()));
-   remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&(fresh.roles.cache.has(SUSPENDED)?id!==SUSPENDED:id!==STAFF));
+   const exclusiveAnchor=fresh.roles.cache.has(SUSPENDED)?SUSPENDED:fresh.roles.cache.has(LISTENER)?LISTENER:fresh.roles.cache.has(VISITOR)?VISITOR:null;
+   remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&(exclusiveAnchor? id!==exclusiveAnchor : id!==STAFF));
    const add=[];
    const currentIds=new Set(fresh.roles.cache.keys());
    const hasSenior=seniorRoles.some(id=>currentIds.has(id));
@@ -94,6 +102,7 @@ function install(client,guildId,pool){
  });
 }
 module.exports={institutional,degrees,schools,exclusive,managed,resolve,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
+
 
 
 
