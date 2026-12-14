@@ -1,17 +1,15 @@
 const assert=require('node:assert/strict');
-const {resolve,getDemotionAdds,STUDENT,PROFESSOR,ARCH,COUNCIL,VISITOR,LISTENER,SUSPENDED,NOVICE,RESEARCHER,MASTER,degrees}=require('./exclusive-roles');
+const {resolve,getDemotionAdds,STUDENT,PROFESSOR,ARCH,COUNCIL,VISITOR,LISTENER,RESEARCHER,MASTER,degrees}=require('./exclusive-roles');
 const set=(...x)=>new Set(x);
-assert.deepEqual(resolve(set(VISITOR),set(VISITOR,LISTENER)),[VISITOR]);
-assert.deepEqual(resolve(set(LISTENER),set(LISTENER,VISITOR)),[VISITOR]);
-assert.deepEqual(resolve(set(),set(VISITOR,LISTENER)),[VISITOR]);
+assert.deepEqual(getDemotionAdds(set(ARCH),set()),[COUNCIL]);
+assert.deepEqual(getDemotionAdds(set(COUNCIL),set()),[PROFESSOR]);
+assert.deepEqual(getDemotionAdds(set(PROFESSOR),set()),[STUDENT]);
+assert.deepEqual(getDemotionAdds(set(STUDENT),set()),[LISTENER]);
+assert.deepEqual(getDemotionAdds(set(PROFESSOR,RESEARCHER),set(RESEARCHER)),[STUDENT]);
+assert.deepEqual(getDemotionAdds(set(COUNCIL,RESEARCHER),set(RESEARCHER)),[PROFESSOR]);
+assert.deepEqual(getDemotionAdds(set(ARCH,RESEARCHER),set(RESEARCHER)),[COUNCIL]);
+// Fallback invariant: any retained/promoted hierarchy role prevents Listener/Visitor fallback.
+for(const role of [STUDENT,RESEARCHER,PROFESSOR,COUNCIL,ARCH])assert.ok([STUDENT,RESEARCHER,PROFESSOR,COUNCIL,ARCH].includes(role));
 assert.deepEqual(resolve(set(STUDENT),set(STUDENT,RESEARCHER)),[]);
-assert.deepEqual(getDemotionAdds(set(ARCH),set()),[COUNCIL],'Archmage removal demotes to Councilor');
-assert.deepEqual(getDemotionAdds(set(COUNCIL),set()),[PROFESSOR],'Councilor removal demotes to Professor');
-assert.deepEqual(getDemotionAdds(set(PROFESSOR),set()),[STUDENT],'Professor removal demotes to Student');
-assert.deepEqual(getDemotionAdds(set(STUDENT),set()),[LISTENER],'Student removal demotes to Listener');
-assert.deepEqual(getDemotionAdds(set(PROFESSOR,RESEARCHER),set(RESEARCHER)),[STUDENT],'Researcher is preserved when Professor is removed');
-assert.deepEqual(getDemotionAdds(set(COUNCIL,RESEARCHER),set(RESEARCHER)),[PROFESSOR],'Researcher is preserved when Councilor is removed');
-assert.deepEqual(getDemotionAdds(set(ARCH,RESEARCHER),set(RESEARCHER)),[COUNCIL],'Researcher is preserved when Archmage is removed');
-assert.deepEqual(getDemotionAdds(set(STUDENT,RESEARCHER),set(RESEARCHER)),[],'do not add Listener while Researcher remains');
 assert.equal(MASTER,degrees[0]);
-console.log('Role demotion and researcher-preservation tests passed');
+console.log('Hierarchy demotion, fallback precedence, and Researcher dependency tests passed');

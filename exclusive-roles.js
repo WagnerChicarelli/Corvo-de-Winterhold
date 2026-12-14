@@ -114,13 +114,17 @@ function install(client,guildId,pool){
    else remove=resolve(before,new Set(fresh.roles.cache.keys()));
    const exclusiveAnchor=fresh.roles.cache.has(SUSPENDED)?SUSPENDED:fresh.roles.cache.has(LISTENER)?LISTENER:fresh.roles.cache.has(VISITOR)?VISITOR:null;
    remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&id!==STAFF&&id!==SUSPENDED);
-   const add=getDemotionAdds(before,new Set(fresh.roles.cache.keys()));
    const currentIds=new Set(fresh.roles.cache.keys());
-   const hasSenior=seniorRoles.some(id=>currentIds.has(id));
-   if(!hasStaff&&!currentIds.has(SUSPENDED)&&lostSenior&&!hasSenior&&!currentIds.has(LISTENER)&&!add.length)add.push(LISTENER);
-   else if(!hasStaff&&!currentIds.has(SUSPENDED)&&!lostSenior&&currentIds.size===1&&!currentIds.has(VISITOR))add.push(VISITOR);
-   if(lostStaff&&!hasStaff&&!currentIds.has(SUSPENDED)&&!add.includes(VISITOR)&&!add.includes(LISTENER))add.push(VISITOR);
+   const add=getDemotionAdds(before,currentIds);
+   // Base roles are fallbacks only: never assign Listener while any valid academic hierarchy remains.
+   const hierarchyRoles=[STUDENT,RESEARCHER,PROFESSOR,COUNCIL,ARCH];
+   const hasHierarchy=hierarchyRoles.some(id=>currentIds.has(id)||add.includes(id));
+   if(!hasStaff&&!currentIds.has(SUSPENDED)&&lostSenior&&!hasHierarchy&&!currentIds.has(LISTENER)&&!add.includes(LISTENER))add.push(LISTENER);
+   else if(!hasStaff&&!currentIds.has(SUSPENDED)&&!lostSenior&&currentIds.size===1&&!currentIds.has(VISITOR)&&!hasHierarchy)add.push(VISITOR);
+   if(lostStaff&&!hasStaff&&!currentIds.has(SUSPENDED)&&!hasHierarchy&&!add.includes(VISITOR)&&!add.includes(LISTENER))add.push(VISITOR);
    const hasResearcher=currentIds.has(RESEARCHER);
+   const hasResearcherParent=[STUDENT,PROFESSOR,COUNCIL,ARCH].some(id=>currentIds.has(id)||add.includes(id));
+   if(hasResearcher&&!hasResearcherParent)remove.push(RESEARCHER);
    const hasProfessorOrAbove=SENIOR_ACADEMIC.some(id=>currentIds.has(id));
    const hasAnyDegree=degrees.some(id=>currentIds.has(id));
    if(!hasStaff&&!currentIds.has(SUSPENDED)&&hasProfessorOrAbove){
