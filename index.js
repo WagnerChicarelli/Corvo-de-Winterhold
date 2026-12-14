@@ -1,7 +1,7 @@
 require('dotenv').config({quiet:true});
 const http=require('node:http');
 const {Client,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261214.6';
+const BUILD_NUMBER='20261214.7';
 const GIT_COMMIT=(process.env.RENDER_GIT_COMMIT||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
@@ -15,6 +15,17 @@ const server=http.createServer((req,res)=>{if(req.url!=='/health'&&req.url!=='/'
 server.listen(Number(process.env.PORT||10000),'0.0.0.0',()=>console.log('HTTP listening'));
 server.on('error',e=>{console.error('HTTP error:',e.code||e.name);process.exit(1);});
 const ROLE_IDS={STAFF:'1581897774822068396',ARCH:'1581897775904202862',COUNCIL:'1581897777217019964',PROFESSOR:'1581897781981741157',RESEARCHER:'1581897783558803468',STUDENT:'1581897785140314243',LISTENER:'1581897785869869119',VISITOR:'1581897788101361774',NOVICE:'1581897806212370442',APPRENTICE:'1581897805247553606',ADEPT:'1581897801988702348',SPECIALIST:'1581897798515687586',MASTER:'1581897792643932211',DESTRUCTION:'1581897807164350544',CONJURATION:'1581897808120778803',RESTORATION:'1581897808703787222',ILLUSION:'1581897812596101120',ALTERATION:'1581897813296681152'};
+const schoolChannel='1581932194308563085';
+const schoolOptions=[['Destruicao',ROLE_IDS.DESTRUCTION],['Conjuracao',ROLE_IDS.CONJURATION],['Restauracao',ROLE_IDS.RESTORATION],['Ilusao',ROLE_IDS.ILLUSION],['Alteracao',ROLE_IDS.ALTERATION]];
+const schoolPending=new Set();
+function needsSchool(m){return !m.user.bot&&m.roles.cache.has(ROLE_IDS.STUDENT)&&!m.roles.cache.has('1581897789636354229')&&!schoolOptions.some(([,id])=>m.roles.cache.has(id));}
+async function invitations(channel,id){const messages=await channel.messages.fetch({limit:100});return messages.filter(m=>m.author.id===client.user.id&&m.components.some(row=>row.components.some(c=>c.customId==='school_invite:'+id)));}
+client.on(Events.GuildMemberUpdate,async(oldMember,newMember)=>{
+ if(newMember.guild.id!==guildId||schoolPending.has(newMember.id))return;
+ if(oldMember.roles.cache.has(ROLE_IDS.STUDENT)||!needsSchool(newMember))return;
+ schoolPending.add(newMember.id);
+ try{const member=await newMember.guild.members.fetch({user:newMember.id,force:true});if(!needsSchool(member))return;const channel=await client.channels.fetch(schoolChannel);if((await invitations(channel,member.id)).size)return;await channel.send({content:'<@'+member.id+'>, escolha a escola de magia que deseja seguir no Colegio de Winterhold.',allowedMentions:{parse:[],users:[member.id]},components:[{type:1,components:[{type:2,style:1,label:'Escolher minha escola',custom_id:'school_invite:'+member.id}]}]});}catch(e){console.error('School invitation failed:',e.code||e.name);}finally{schoolPending.delete(newMember.id);}
+});
 const roleSets={
   [ROLE_IDS.ARCH]:new Set([ROLE_IDS.COUNCIL,ROLE_IDS.PROFESSOR,ROLE_IDS.RESEARCHER,ROLE_IDS.STUDENT,ROLE_IDS.LISTENER,ROLE_IDS.VISITOR,ROLE_IDS.NOVICE,ROLE_IDS.APPRENTICE,ROLE_IDS.ADEPT,ROLE_IDS.SPECIALIST,ROLE_IDS.MASTER,ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION]),
   [ROLE_IDS.COUNCIL]:new Set([ROLE_IDS.PROFESSOR,ROLE_IDS.RESEARCHER,ROLE_IDS.STUDENT,ROLE_IDS.LISTENER,ROLE_IDS.VISITOR,ROLE_IDS.NOVICE,ROLE_IDS.APPRENTICE,ROLE_IDS.ADEPT,ROLE_IDS.SPECIALIST,ROLE_IDS.MASTER,ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION]),
@@ -26,6 +37,11 @@ client.once(Events.ClientReady,async c=>{lastGatewayReadyAt=Date.now();disconnec
 client.on(Events.InteractionCreate,async i=>{
  try{
   if(i.guildId!==guildId)return;
+  if(i.isButton()&&i.customId.startsWith('school_invite:')){
+   if(i.channelId!==schoolChannel||i.customId!=='school_invite:'+i.user.id){await i.reply({content:'Esta convocacao pertence a outro estudante.',flags:64});return;}
+   if(!needsSchool(i.member)){await i.reply({content:'Voce nao precisa escolher uma escola neste momento.',flags:64});return;}
+   await i.reply({content:'Selecione sua escola de magia:',flags:64,components:[{type:1,components:[{type:3,custom_id:'school_choice',placeholder:'Escolha sua escola',options:schoolOptions.map(([label,value])=>({label,value}))}]}]});return;
+  }
   if(i.isStringSelectMenu()&&i.customId==='school_choice'){
    if(i.channelId!=='1581932194308563085'){await i.reply({content:'Este menu nao esta ativo neste canal.',ephemeral:true});return;}
    const member=await i.guild.members.fetch({user:i.user.id,force:true});
@@ -42,6 +58,7 @@ client.on(Events.InteractionCreate,async i=>{
     const verified=await i.guild.members.fetch({user:i.user.id,force:true});
     if(!verified.roles.cache.has(selected)||schoolIds.some(id=>id!==selected&&verified.roles.cache.has(id)))throw new Error('School assignment not retained');
     if(oldSchools.length||!member.roles.cache.has(selected))console.log('School selection completed');
+    try{const channel=await client.channels.fetch(schoolChannel);for(const message of (await invitations(channel,i.user.id)).values())await message.delete();if(i.message.flags.has(64))await i.deleteReply();}catch(e){console.error('School invitation cleanup failed:',e.code||e.name);}
    }catch(e){console.error('School selection failed:',e.code||e.message);await i.followUp({content:'Nao foi possivel atribuir a escola. Procure a Staff.',flags:64}).catch(()=>{});}
    return;
   }
