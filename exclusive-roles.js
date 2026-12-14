@@ -2,9 +2,11 @@
 const PROFESSOR='1581897781981741157';
 const degrees=['1581897792643932211','1581897798515687586','1581897801988702348','1581897805247553606','1581897806212370442'];
 const schools=['1581897807164350544','1581897808120778803','1581897808703787222','1581897812596101120','1581897813296681152'];
+const STUDENT='1581897785140314243',NOVICE='1581897806212370442';
 const STAFF='1581897774822068396',ARCH='1581897775904202862',COUNCIL='1581897777217019964',CANDIDATE='1581897791112745080',VISITOR='1581897788101369119',AUDIT='1581922200166867106';
 const exclusive=[...institutional,COUNCIL,PROFESSOR,...degrees,...schools,CANDIDATE];
 const managed=new Set([...exclusive,STAFF]);
+function shouldAssignNovice(before,after){return !before.has(STUDENT)&&after.has(STUDENT)&&!degrees.some(id=>after.has(id));}
 function resolve(before,after){
  const removed=new Set();
  const process=ids=>{const added=ids.filter(id=>after.has(id)&&!before.has(id));if(added.length===1)for(const id of ids)if(id!==added[0]&&after.has(id))removed.add(id);};
@@ -49,11 +51,13 @@ function install(client,guildId){
    else remove=resolve(before,new Set(fresh.roles.cache.keys()));
    remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&id!==STAFF);
    const add=lostStaff&&!hasStaff&&!fresh.roles.cache.has(VISITOR)?[VISITOR]:[];
+   if(!hasStaff&&shouldAssignNovice(before,new Set(fresh.roles.cache.keys()))&&!fresh.roles.cache.has(NOVICE))add.push(NOVICE);
    if(remove.length)await fresh.roles.remove(remove,'Corvo: enforce role compatibility');
    if(add.length)await fresh.roles.add(add,'Corvo: visitor after Staff removal');
   }).catch(e=>console.error('Role compatibility failed:',e.code||e.name));
   queues.set(key,task);task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
  });
 }
-module.exports={institutional,degrees,schools,exclusive,managed,resolve,install,STAFF,ARCH,COUNCIL,PROFESSOR,CANDIDATE,VISITOR};
+module.exports={institutional,degrees,schools,exclusive,managed,resolve,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,CANDIDATE,VISITOR,STUDENT,NOVICE};
+
 

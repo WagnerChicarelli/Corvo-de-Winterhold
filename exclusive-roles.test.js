@@ -1,1 +1,11 @@
-﻿const assert=require('node:assert/strict');const {resolve,ARCH,COUNCIL,PROFESSOR}=require('./exclusive-roles');const set=(...x)=>new Set(x);assert.deepEqual(resolve(set(PROFESSOR),set(PROFESSOR,COUNCIL)),[]);assert.deepEqual(resolve(set(PROFESSOR),set(PROFESSOR,ARCH)),[]);assert.deepEqual(resolve(set(COUNCIL),set(COUNCIL,ARCH)),[COUNCIL]);assert.deepEqual(resolve(set(ARCH),set(ARCH,COUNCIL)),[ARCH]);console.log('Role compatibility tests passed');
+﻿const assert=require('node:assert/strict');
+const {resolve,shouldAssignNovice,ARCH,COUNCIL,PROFESSOR,STUDENT,NOVICE,degrees}=require('./exclusive-roles');
+const set=(...x)=>new Set(x);
+assert.deepEqual(resolve(set(PROFESSOR),set(PROFESSOR,COUNCIL)),[]);
+assert.deepEqual(resolve(set(PROFESSOR),set(PROFESSOR,ARCH)),[]);
+assert.deepEqual(resolve(set(COUNCIL),set(COUNCIL,ARCH)),[COUNCIL]);
+assert.deepEqual(resolve(set(ARCH),set(ARCH,COUNCIL)),[ARCH]);
+assert.equal(shouldAssignNovice(set(),set(STUDENT)),true,'new student receives Novato');
+assert.equal(shouldAssignNovice(set(),set(STUDENT,degrees[0])),false,'existing degree is preserved');
+assert.equal(shouldAssignNovice(set(STUDENT),set(STUDENT)),false,'existing student is not reset');
+console.log('Role compatibility and default Novato tests passed');
