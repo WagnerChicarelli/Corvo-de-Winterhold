@@ -99,7 +99,7 @@ function install(client,guildId,pool){
    else if(hasStaff)remove=exclusive.filter(id=>fresh.roles.cache.has(id));
    else remove=resolve(before,new Set(fresh.roles.cache.keys()));
    const exclusiveAnchor=fresh.roles.cache.has(SUSPENDED)?SUSPENDED:fresh.roles.cache.has(LISTENER)?LISTENER:fresh.roles.cache.has(VISITOR)?VISITOR:null;
-   remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&(exclusiveAnchor? id!==exclusiveAnchor : id!==STAFF));
+   remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&id!==STAFF&&id!==SUSPENDED);
    const add=[];
    const currentIds=new Set(fresh.roles.cache.keys());
    const hasSenior=seniorRoles.some(id=>currentIds.has(id));
