@@ -19,18 +19,19 @@ function install(client,guildId){
  const queues=new Map();
  async function logRoleChanges(oldMember,newMember){
   const before=oldMember.roles.cache,after=newMember.roles.cache;
-  const removed=[...before.keys()].filter(id=>id!==guildId&&!after.has(id));
-  const added=[...after.keys()].filter(id=>id!==guildId&&!before.has(id));
+  const removed=[...before.keys()].filter(id=>id!==newMember.guild.id&&!after.has(id));
+  const added=[...after.keys()].filter(id=>id!==newMember.guild.id&&!before.has(id));
   if(!removed.length&&!added.length)return;
   try{
    const ch=await client.channels.fetch(AUDIT);
-   const who=newMember.user.tag+' (<@'+newMember.id+'>)';
+   if(!ch||!ch.isTextBased()||!ch.send)throw new Error('Role audit channel is not writable');
    const avatar=newMember.user.displayAvatarURL({size:128});
-   const base={author:{name:'Registro de cargos • '+newMember.user.tag,icon_url:avatar},description:'**Membro:** '+who+'\n**ID:** `'+newMember.id+'`',thumbnail:{url:avatar},timestamp:new Date().toISOString()};
-   if(removed.length)await ch.send({embeds:[{...base,title:'🔴 Cargos removidos',color:0xe74c3c,fields:[{name:'Removidos',value:removed.map(id=>' <@&'+id+'>').join('\n').slice(0,1024)}]}],allowedMentions:{parse:[]}});
-   if(added.length)await ch.send({embeds:[{...base,title:'🟢 Cargos adicionados',color:0x2ecc71,fields:[{name:'Adicionados',value:added.map(id=>' <@&'+id+'>').join('\n').slice(0,1024)}]}],allowedMentions:{parse:[]}});
-   await ch.send({embeds:[{...base,title:'🟡 Atualização de cargos',color:0xf1c40f,fields:[{name:'Adicionados',value:added.length?added.map(id=>'<@&'+id+'>').join(', ').slice(0,1024):'Nenhum'},{name:'Removidos',value:removed.length?removed.map(id=>'<@&'+id+'>').join(', ').slice(0,1024):'Nenhum'}]}],allowedMentions:{parse:[]}});
-  }catch(e){console.error('Role change log failed:',e.code||e.name);}
+   const common={description:'**Membro:** <@'+newMember.id+'> ('+newMember.user.tag+')\n**ID:** '+newMember.id,thumbnail:{url:avatar},timestamp:new Date().toISOString()};
+   const fmt=ids=>ids.map(id=>'<@&'+id+'>').join('\n').slice(0,1024);
+   if(removed.length)await ch.send({embeds:[{...common,title:'\u{1F534} Cargos removidos',color:0xe74c3c,fields:[{name:'Removidos',value:fmt(removed)}]}],allowedMentions:{parse:[]}});
+   if(added.length)await ch.send({embeds:[{...common,title:'\u{1F7E2} Cargos adicionados',color:0x2ecc71,fields:[{name:'Adicionados',value:fmt(added)}]}],allowedMentions:{parse:[]}});
+   await ch.send({embeds:[{...common,title:'\u{1F7E1} Atualização de cargos',color:0xf1c40f,fields:[{name:'Adicionados',value:added.length?fmt(added):'Nenhum'},{name:'Removidos',value:removed.length?fmt(removed):'Nenhum'}]}],allowedMentions:{parse:[]}});
+  }catch(e){console.error('Role change log failed:',e.code||e.message||e.name);}
  }
  client.on('guildMemberUpdate',(old,m)=>{
   if(m.guild.id!==guildId||m.user.bot)return;
@@ -55,3 +56,4 @@ function install(client,guildId){
  });
 }
 module.exports={institutional,degrees,schools,exclusive,managed,resolve,install,STAFF,ARCH,COUNCIL,PROFESSOR,CANDIDATE,VISITOR};
+
