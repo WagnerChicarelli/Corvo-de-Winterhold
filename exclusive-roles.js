@@ -7,11 +7,14 @@ const SUSPENDED='1581897789636354229';
 const STAFF='1581897774822068396',ARCH='1581897775904202862',COUNCIL='1581897777217019964',CANDIDATE='1581897791112745080',VISITOR='1581897788101369119',AUDIT='1581922200166867106';
 const exclusive=[...institutional,COUNCIL,PROFESSOR,...degrees,...schools,CANDIDATE];
 const managed=new Set([...exclusive,STAFF]);
-function shouldAssignNovice(before,after){return !before.has(STUDENT)&&after.has(STUDENT)&&!degrees.some(id=>after.has(id));}
+function shouldAssignNovice(before,after){return !before.has(STUDENT)&&after.has(STUDENT)&&!after.has(PROFESSOR)&&!degrees.some(id=>after.has(id));}
 function resolve(before,after){
  const removed=new Set();
  const process=ids=>{const added=ids.filter(id=>after.has(id)&&!before.has(id));if(added.length===1)for(const id of ids)if(id!==added[0]&&after.has(id))removed.add(id);};
  process(institutional);process(degrees);process(schools);
+ const newProfessor=!before.has(PROFESSOR)&&after.has(PROFESSOR);
+ if(newProfessor&&after.has(STUDENT))removed.add(STUDENT);
+ if(newProfessor&&after.has(NOVICE))removed.add(NOVICE);
  const newCouncil=!before.has(COUNCIL)&&after.has(COUNCIL);
  const newArch=!before.has(ARCH)&&after.has(ARCH);
  if(newCouncil&&after.has(ARCH))removed.add(ARCH);
@@ -61,6 +64,7 @@ function install(client,guildId){
  });
 }
 module.exports={institutional,degrees,schools,exclusive,managed,resolve,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,CANDIDATE,VISITOR,STUDENT,NOVICE,SUSPENDED};
+
 
 
 
