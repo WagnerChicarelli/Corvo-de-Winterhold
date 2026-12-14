@@ -10,7 +10,21 @@ const SUSPENDED='1581897789636354229';
 const STAFF='1581897774822068396',ARCH='1581897775904202862',COUNCIL='1581897777217019964',CANDIDATE='1581897791112745080',VISITOR='1581897788101361774',AUDIT='1581922200166867106';
 const exclusive=[...institutional,COUNCIL,PROFESSOR,...degrees,...schools,CANDIDATE];
 const managed=new Set([...exclusive,STAFF]);
-function shouldAssignNovice(before,after){return !before.has(STUDENT)&&after.has(STUDENT)&&!after.has(PROFESSOR)&&!degrees.some(id=>after.has(id));}
+function needsNovice(ids){
+ return ids.has(STUDENT)&&![STAFF,SUSPENDED,...SENIOR_ACADEMIC,...degrees].some(id=>ids.has(id));
+}
+function shouldAssignNovice(before,after){return !before.has(STUDENT)&&needsNovice(after);}
+async function recoverStudent(member){
+ if(member.user.bot||!needsNovice(member.roles.cache))return;
+ const fresh=await member.guild.members.fetch({user:member.id,force:true});
+ if(!needsNovice(fresh.roles.cache))return;
+ // Use individual role endpoints so a concurrent school choice survives.
+ await fresh.roles.add(NOVICE,'Corvo: graduação inicial de Estudante');
+ for(const id of [VISITOR,LISTENER]){
+  if(fresh.roles.cache.has(id)&&fresh.roles.cache.has(STUDENT))
+   await fresh.roles.remove(id,'Corvo: promoção para Estudante');
+ }
+}
 function getDemotionAdds(before,after){
  const added=[];
  if(before.has(ARCH)&&!after.has(ARCH)){if(!after.has(COUNCIL))added.push(COUNCIL);return added;}
@@ -74,6 +88,17 @@ function install(client,guildId,pool){
  const ready=pool?pool.query(`CREATE TABLE IF NOT EXISTS corvo_suspended_roles (guild_id text NOT NULL,user_id text NOT NULL,role_ids jsonb NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(guild_id,user_id))`):Promise.reject(new Error("Database unavailable for suspension snapshots"));
  ready.catch(e=>console.error("Suspension snapshot table unavailable:",e.code||e.name));
  const queues=new Map();
+ function recover(member){
+  if(member.guild.id!==guildId)return;
+  return recoverStudent(member).catch(e=>console.error('Student recovery failed:',e.code||e.name));
+ }
+ client.on('guildMemberAvailable',recover);
+ client.on('clientReady',async()=>{
+  try{
+   const members=await client.guilds.cache.get(guildId).members.fetch();
+   for(const member of members.values())await recover(member);
+  }catch(e){console.error('Student cache warmup failed:',e.code||e.name);}
+ });
  async function logRoleChanges(oldMember,newMember){
   const before=oldMember.roles.cache,after=newMember.roles.cache;
   const removed=[...before.keys()].filter(id=>id!==newMember.guild.id&&!after.has(id));
@@ -146,11 +171,12 @@ function install(client,guildId,pool){
    }else if(!hasStaff&&!currentIds.has(SUSPENDED)&&hasResearcher&&!before.has(RESEARCHER)&&!hasAnyDegree){
     add.push(NOVICE);
    }
-   if(!hasStaff&&!currentIds.has(SUSPENDED)&&shouldAssignNovice(before,currentIds)&&!currentIds.has(NOVICE)&&!hasResearcher)add.push(NOVICE);
+
    // Central reconciliation: compute the final state, compare it with Discord, and send one update only if needed.
    const desired=new Set(currentIds);
    for(const id of remove)desired.delete(id);
    if(!desired.has(SUSPENDED))for(const id of add)desired.add(id);
+   if(needsNovice(desired))desired.add(NOVICE);
    desired.delete(guildId);
    const actual=[...fresh.roles.cache.keys()].filter(id=>id!==guildId).sort();
    const target=[...desired].sort();
@@ -162,7 +188,7 @@ function install(client,guildId,pool){
   queues.set(key,task);task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
  });
 }
-module.exports={institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,getBaseRoleAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
+module.exports={recoverStudent,needsNovice,institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,getBaseRoleAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
 
 
 
