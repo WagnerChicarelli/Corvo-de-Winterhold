@@ -147,8 +147,17 @@ function install(client,guildId,pool){
     add.push(NOVICE);
    }
    if(!hasStaff&&!currentIds.has(SUSPENDED)&&shouldAssignNovice(before,currentIds)&&!currentIds.has(NOVICE)&&!hasResearcher)add.push(NOVICE);
-   if(remove.length)await fresh.roles.remove(remove,'Corvo: enforce role compatibility');
-   if(add.length&&!fresh.roles.cache.has(SUSPENDED))await fresh.roles.add(add,'Corvo: visitor/Novato after role transition');
+   // Central reconciliation: compute the final state, compare it with Discord, and send one update only if needed.
+   const desired=new Set(currentIds);
+   for(const id of remove)desired.delete(id);
+   if(!desired.has(SUSPENDED))for(const id of add)desired.add(id);
+   desired.delete(guildId);
+   const actual=[...fresh.roles.cache.keys()].filter(id=>id!==guildId).sort();
+   const target=[...desired].sort();
+   if(actual.length!==target.length||actual.some((id,i)=>id!==target[i])){
+    await fresh.roles.set(target,'Corvo build 20261214.1: reconcile member roles');
+    console.log('[BUILD 20261214.1] Reconciled roles for '+key+'; removed '+actual.filter(id=>!desired.has(id)).length+', added '+target.filter(id=>!currentIds.has(id)).length);
+   }
   }).catch(e=>console.error('Role compatibility failed:',e.code||e.name));
   queues.set(key,task);task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
  });

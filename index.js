@@ -1,16 +1,18 @@
 ﻿require('dotenv').config({quiet:true});
 const http=require('node:http');
 const {Client,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
+const BUILD_NUMBER='20261214.1';
+const GIT_COMMIT=(process.env.RENDER_GIT_COMMIT||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
 const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers]});
 let pool,dbReady=false,registered=false,checking=false;
 try{pool=require('./db');}catch(e){console.error('Database configuration unavailable:',e.code||e.name);}
 async function checkDb(){if(!pool||checking)return;checking=true;try{await pool.query({text:'SELECT 1',query_timeout:5000});if(!dbReady)console.log('Database connected');dbReady=true;}catch(e){dbReady=false;console.error('Database check failed:',e.code||e.name);}finally{checking=false;}}
-const server=http.createServer((req,res)=>{if(req.url!=='/health'&&req.url!=='/'){res.writeHead(404);return res.end();}const discord=client.isReady()&&registered;const healthy=discord&&dbReady;res.writeHead(healthy?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({status:healthy?'ok':'degraded',discord,database:dbReady}));});
+const server=http.createServer((req,res)=>{if(req.url!=='/health'&&req.url!=='/'){res.writeHead(404);return res.end();}const discord=client.isReady()&&registered;const healthy=discord&&dbReady;res.writeHead(healthy?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({status:healthy?'ok':'degraded',discord,database:dbReady,build:BUILD_NUMBER,commit:GIT_COMMIT}));});
 server.listen(Number(process.env.PORT||10000),'0.0.0.0',()=>console.log('HTTP listening'));
 server.on('error',e=>{console.error('HTTP error:',e.code||e.name);process.exit(1);});
-const ROLE_IDS={STAFF:'1581897774822068396',ARCH:'1581897775904202862',COUNCIL:'1581897777217019964',PROFESSOR:'1581897781981741157',RESEARCHER:'1581897783558803468',STUDENT:'1581897785140314243',LISTENER:'1581897785869869119',VISITOR:'1581897788101369119',NOVICE:'1581897806212370442',APPRENTICE:'1581897805247553606',ADEPT:'1581897801988702348',SPECIALIST:'1581897798515687586',MASTER:'1581897792643932211',DESTRUCTION:'1581897807164350544',CONJURATION:'1581897808120778803',RESTORATION:'1581897808703787222',ILLUSION:'1581897812596101120',ALTERATION:'1581897813296681152'};
+const ROLE_IDS={STAFF:'1581897774822068396',ARCH:'1581897775904202862',COUNCIL:'1581897777217019964',PROFESSOR:'1581897781981741157',RESEARCHER:'1581897783558803468',STUDENT:'1581897785140314243',LISTENER:'1581897785869869119',VISITOR:'1581897788101361774',NOVICE:'1581897806212370442',APPRENTICE:'1581897805247553606',ADEPT:'1581897801988702348',SPECIALIST:'1581897798515687586',MASTER:'1581897792643932211',DESTRUCTION:'1581897807164350544',CONJURATION:'1581897808120778803',RESTORATION:'1581897808703787222',ILLUSION:'1581897812596101120',ALTERATION:'1581897813296681152'};
 const roleSets={
   [ROLE_IDS.ARCH]:new Set([ROLE_IDS.COUNCIL,ROLE_IDS.PROFESSOR,ROLE_IDS.RESEARCHER,ROLE_IDS.STUDENT,ROLE_IDS.LISTENER,ROLE_IDS.VISITOR,ROLE_IDS.NOVICE,ROLE_IDS.APPRENTICE,ROLE_IDS.ADEPT,ROLE_IDS.SPECIALIST,ROLE_IDS.MASTER,ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION]),
   [ROLE_IDS.COUNCIL]:new Set([ROLE_IDS.PROFESSOR,ROLE_IDS.RESEARCHER,ROLE_IDS.STUDENT,ROLE_IDS.LISTENER,ROLE_IDS.VISITOR,ROLE_IDS.NOVICE,ROLE_IDS.APPRENTICE,ROLE_IDS.ADEPT,ROLE_IDS.SPECIALIST,ROLE_IDS.MASTER,ROLE_IDS.DESTRUCTION,ROLE_IDS.CONJURATION,ROLE_IDS.RESTORATION,ROLE_IDS.ILLUSION,ROLE_IDS.ALTERATION]),
