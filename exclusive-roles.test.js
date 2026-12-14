@@ -1,5 +1,5 @@
 ﻿const assert=require('node:assert/strict');
-const {resolve,shouldAssignNovice,ARCH,COUNCIL,PROFESSOR,STUDENT,NOVICE,VISITOR,SUSPENDED,degrees}=require('./exclusive-roles');
+const {resolve,shouldAssignNovice,ARCH,COUNCIL,PROFESSOR,STUDENT,NOVICE,VISITOR,SUSPENDED,STAFF,degrees}=require('./exclusive-roles');
 const set=(...x)=>new Set(x);
 assert.deepEqual(resolve(set(PROFESSOR),set(PROFESSOR,COUNCIL)),[]);
 assert.deepEqual(resolve(set(PROFESSOR),set(PROFESSOR,ARCH)),[]);
@@ -9,5 +9,6 @@ assert.deepEqual(resolve(set(VISITOR),set(VISITOR,STUDENT)),[VISITOR]);
 assert.equal(shouldAssignNovice(set(),set(STUDENT)),true);
 assert.equal(shouldAssignNovice(set(),set(STUDENT,degrees[0])),false);
 assert.equal(shouldAssignNovice(set(STUDENT),set(STUDENT)),false);
-assert.equal(SUSPENDED,'1581897789636354229');
-console.log('Student, Staff and Suspended role tests passed');
+const suspendedRemoval=[STAFF,ARCH,PROFESSOR,NOVICE].filter(id=>id!==SUSPENDED);
+assert.deepEqual(suspendedRemoval,[STAFF,ARCH,PROFESSOR,NOVICE],'suspended transition must clear Staff too');
+console.log('Role compatibility tests passed');

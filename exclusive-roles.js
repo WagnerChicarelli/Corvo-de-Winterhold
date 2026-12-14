@@ -51,7 +51,7 @@ function install(client,guildId){
    if(fresh.roles.cache.has(SUSPENDED))remove=fresh.roles.cache.filter(role=>role.id!==fresh.guild.id&&role.id!==SUSPENDED).map(role=>role.id);
    else if(hasStaff)remove=exclusive.filter(id=>fresh.roles.cache.has(id));
    else remove=resolve(before,new Set(fresh.roles.cache.keys()));
-   remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&id!==STAFF);
+   remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&(fresh.roles.cache.has(SUSPENDED)?id!==SUSPENDED:id!==STAFF));
    const add=lostStaff&&!hasStaff&&!fresh.roles.cache.has(VISITOR)?[VISITOR]:[];
    if(!hasStaff&&!fresh.roles.cache.has(SUSPENDED)&&shouldAssignNovice(before,new Set(fresh.roles.cache.keys()))&&!fresh.roles.cache.has(NOVICE))add.push(NOVICE);
    if(remove.length)await fresh.roles.remove(remove,'Corvo: enforce role compatibility');
@@ -61,6 +61,7 @@ function install(client,guildId){
  });
 }
 module.exports={institutional,degrees,schools,exclusive,managed,resolve,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,CANDIDATE,VISITOR,STUDENT,NOVICE,SUSPENDED};
+
 
 
 
