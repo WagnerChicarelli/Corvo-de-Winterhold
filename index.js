@@ -18,7 +18,7 @@ const roleSets={
 };
 const cargoCommand=new SlashCommandBuilder().setName('cargo').setDescription('Gerencia cargos acadêmicos do Colégio').addSubcommand(s=>s.setName('adicionar').setDescription('Atribui um cargo permitido').addUserOption(o=>o.setName('membro').setDescription('Membro que receberá o cargo').setRequired(true)).addRoleOption(o=>o.setName('cargo').setDescription('Cargo a atribuir').setRequired(true))).addSubcommand(s=>s.setName('remover').setDescription('Remove um cargo permitido').addUserOption(o=>o.setName('membro').setDescription('Membro do qual remover o cargo').setRequired(true)).addRoleOption(o=>o.setName('cargo').setDescription('Cargo a remover').setRequired(true)));
 const clearCommand=new SlashCommandBuilder().setName('clear').setDescription('Apaga mensagens enviadas nas ultimas horas neste canal (Staff)').addIntegerOption(o=>o.setName('horas').setDescription('Periodo em horas (1 a 336)').setMinValue(1).setMaxValue(336).setRequired(true));
-client.once(Events.ClientReady,async c=>{try{const guild=await c.guilds.fetch(guildId);await guild.commands.create(new SlashCommandBuilder().setName('corvo').setDescription('Verifica o estado do Corvo de Winterhold').toJSON());await guild.commands.create(cargoCommand.toJSON());await guild.commands.create(clearCommand.toJSON());registered=true;console.log('Corvo conectado: '+c.user.tag+'; commands registered');}catch(e){console.error('Registration failed:',e.code||e.name);process.exit(1);}});
+client.once(Events.ClientReady,async c=>{lastGatewayReadyAt=Date.now();disconnectedAt=0;try{const guild=await c.guilds.fetch(guildId);await guild.commands.create(new SlashCommandBuilder().setName('corvo').setDescription('Verifica o estado do Corvo de Winterhold').toJSON());await guild.commands.create(cargoCommand.toJSON());await guild.commands.create(clearCommand.toJSON());registered=true;console.log('Corvo conectado: '+c.user.tag+'; commands registered');}catch(e){console.error('Registration failed:',e.code||e.name);process.exit(1);}});
 client.on(Events.InteractionCreate,async i=>{
  try{
   if(i.guildId!==guildId)return;
@@ -100,10 +100,17 @@ await channel.send({embeds:[{title:joined?'\u{1F7E2} Entrada de membro':'\u{1F53
 client.on(Events.GuildMemberAdd,async m=>{if(m.guild.id!==guildId||m.user.bot)return;let visitor=false;try{await m.roles.add('1581897788101361774','Automatic visitor role');visitor=true;}catch(e){console.error('Visitor assignment failed:',e.code||e.name);}await memberLog(m,true,visitor);});
 client.on(Events.GuildMemberRemove,async m=>{if(m.guild.id===guildId&&!m.user.bot)await memberLog(m,false,false);});
 client.on(Events.Error,e=>console.error('Discord error:',e.code||e.name));
+let lastGatewayReadyAt=0,disconnectedAt=0;
+client.on('shardDisconnect',(event,shardId)=>{disconnectedAt=disconnectedAt||Date.now();console.warn('Discord gateway disconnected; shard '+shardId+'; code '+(event?.code||'unknown')+'. Discord.js will attempt to reconnect.');});
+client.on('shardReconnecting',shardId=>console.warn('Discord gateway reconnecting; shard '+shardId));
+client.on('shardReady',shardId=>{lastGatewayReadyAt=Date.now();disconnectedAt=0;console.log('Discord gateway ready; shard '+shardId);});
+client.on('shardResume',(shardId,replayed)=>{lastGatewayReadyAt=Date.now();disconnectedAt=0;console.log('Discord gateway session resumed; shard '+shardId+'; replayed '+replayed+' events.');});
+client.on('shardError',(error,shardId)=>console.error('Discord gateway shard error; shard '+shardId+':',error.code||error.name));
 require('./exclusive-roles').install(client,guildId,pool);
 checkDb();const timer=setInterval(checkDb,30000);
+const gatewayWatchdog=setInterval(()=>{if(client.isReady()){disconnectedAt=0;lastGatewayReadyAt=Date.now();return;}if(!lastGatewayReadyAt)return;if(!disconnectedAt)disconnectedAt=Date.now();if(Date.now()-disconnectedAt>=180000){console.error('Discord gateway unavailable for 3 minutes; exiting so Render can restart the service.');process.exit(1);}},30000);
 client.login(token).catch(e=>{console.error('Login failed:',e.code||e.name);process.exit(1);});
-async function shutdown(){clearInterval(timer);client.destroy();server.close();if(pool)await pool.end();process.exit(0);}
+async function shutdown(){clearInterval(timer);clearInterval(gatewayWatchdog);client.destroy();server.close();if(pool)await pool.end();process.exit(0);}
 process.once('SIGTERM',shutdown);process.once('SIGINT',shutdown);
 
 
