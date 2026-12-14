@@ -16,7 +16,6 @@ function getDemotionAdds(before,after){
  if(before.has(ARCH)&&!after.has(ARCH)){if(!after.has(COUNCIL))added.push(COUNCIL);return added;}
  if(before.has(COUNCIL)&&!after.has(COUNCIL)){if(!after.has(PROFESSOR))added.push(PROFESSOR);return added;}
  if(before.has(PROFESSOR)&&!after.has(PROFESSOR)){if(!after.has(STUDENT))added.push(STUDENT);return added;}
- if(before.has(STUDENT)&&!after.has(STUDENT)&&!after.has(RESEARCHER)){if(!after.has(LISTENER))added.push(LISTENER);return added;}
  return added;
 }
 function resolve(before,after){
@@ -116,12 +115,11 @@ function install(client,guildId,pool){
    remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&id!==STAFF&&id!==SUSPENDED);
    const currentIds=new Set(fresh.roles.cache.keys());
    const add=getDemotionAdds(before,currentIds);
-   // Base roles are fallbacks only: never assign Listener while any valid academic hierarchy remains.
+   // Listener is assigned when the member has no academic hierarchy, not merely when Student is absent.
    const hierarchyRoles=[STUDENT,RESEARCHER,PROFESSOR,COUNCIL,ARCH];
-   const hasHierarchy=hierarchyRoles.some(id=>currentIds.has(id)||add.includes(id));
-   if(!hasStaff&&!currentIds.has(SUSPENDED)&&lostSenior&&!hasHierarchy&&!currentIds.has(LISTENER)&&!add.includes(LISTENER))add.push(LISTENER);
-   else if(!hasStaff&&!currentIds.has(SUSPENDED)&&!lostSenior&&currentIds.size===1&&!currentIds.has(VISITOR)&&!hasHierarchy)add.push(VISITOR);
-   if(lostStaff&&!hasStaff&&!currentIds.has(SUSPENDED)&&!hasHierarchy&&!add.includes(VISITOR)&&!add.includes(LISTENER))add.push(VISITOR);
+   const hasHierarchy=hierarchyRoles.some(id=>currentIds.has(id)&&!remove.includes(id)||add.includes(id));
+   if(!hasStaff&&!currentIds.has(SUSPENDED)&&!hasHierarchy&&!currentIds.has(LISTENER)&&!add.includes(LISTENER))add.push(LISTENER);
+   if(lostStaff&&!hasStaff&&!currentIds.has(SUSPENDED)&&!hasHierarchy&&!add.includes(VISITOR)&&!add.includes(LISTENER))add.push(LISTENER);
    const hasResearcher=currentIds.has(RESEARCHER);
    const hasResearcherParent=[STUDENT,PROFESSOR,COUNCIL,ARCH].some(id=>currentIds.has(id)||add.includes(id));
    if(hasResearcher&&!hasResearcherParent)remove.push(RESEARCHER);
