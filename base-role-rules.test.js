@@ -1,0 +1,12 @@
+﻿const assert=require('node:assert/strict');
+const {getBaseRoleAdds,STUDENT,PROFESSOR,ARCH,COUNCIL,VISITOR,LISTENER,RESEARCHER,SUSPENDED}=require('./exclusive-roles');
+const set=(...x)=>new Set(x);
+assert.deepEqual(getBaseRoleAdds(set(),set()),[VISITOR],'no roles becomes Visitor');
+assert.deepEqual(getBaseRoleAdds(set(VISITOR),set(VISITOR)),[],'Visitor-only remains Visitor');
+assert.deepEqual(getBaseRoleAdds(set(LISTENER),set(LISTENER)),[],'Listener-only remains Listener');
+assert.deepEqual(getBaseRoleAdds(set(PROFESSOR),set()),[LISTENER],'losing academic hierarchy becomes Listener');
+assert.deepEqual(getBaseRoleAdds(set(PROFESSOR),set(VISITOR)),[LISTENER],'losing hierarchy replaces Visitor with Listener');
+assert.deepEqual(getBaseRoleAdds(set(),set(VISITOR)),[],'Visitor-only is preserved');
+assert.deepEqual(getBaseRoleAdds(set(),set(PROFESSOR)),[],'academic hierarchy prevents base fallback');
+assert.deepEqual(getBaseRoleAdds(set(),set(SUSPENDED)),[],'Suspended remains exclusive');
+console.log('Base-role fallback tests passed');

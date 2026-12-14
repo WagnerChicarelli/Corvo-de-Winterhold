@@ -18,6 +18,20 @@ function getDemotionAdds(before,after){
  if(before.has(PROFESSOR)&&!after.has(PROFESSOR)&&!after.has(COUNCIL)&&!after.has(ARCH)){if(!after.has(STUDENT))added.push(STUDENT);return added;}
  return added;
 }
+function getBaseRoleAdds(before,after,remove=[],add=[],guildId=null){
+ const hierarchy=[STUDENT,RESEARCHER,PROFESSOR,COUNCIL,ARCH];
+ const hasHierarchy=hierarchy.some(id=>(after.has(id)&&!remove.includes(id))||add.includes(id));
+ if(hasHierarchy)return [];
+ if(after.has(SUSPENDED))return [];
+ if(after.has(LISTENER)||add.includes(LISTENER))return [];
+ const lostHierarchy=hierarchy.some(id=>before.has(id)&&!after.has(id));
+ const onlyVisitor=after.has(VISITOR)&&!lostHierarchy&&[...after].every(id=>id===guildId||id===VISITOR||id===STAFF||id===SUSPENDED);
+ if(onlyVisitor)return [];
+ const remainingNonDefault=[...after].some(id=>id!==VISITOR&&id!==LISTENER&&id!==STAFF&&id!==SUSPENDED);
+ if(lostHierarchy||remainingNonDefault)return [LISTENER];
+ const hasAnyRole=[...after].some(id=>id!==guildId&&id!==STAFF&&id!==SUSPENDED);
+ return hasAnyRole?[]:[VISITOR];
+}
 function resolve(before,after){
  const removed=new Set();
  const newListener=!before.has(LISTENER)&&after.has(LISTENER);
@@ -116,11 +130,8 @@ function install(client,guildId,pool){
    remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&id!==STAFF&&id!==SUSPENDED);
    const currentIds=new Set(fresh.roles.cache.keys());
    const add=getDemotionAdds(before,currentIds);
-   // Listener is assigned when the member has no academic hierarchy, not merely when Student is absent.
-   const hierarchyRoles=[STUDENT,RESEARCHER,PROFESSOR,COUNCIL,ARCH];
-   const hasHierarchy=hierarchyRoles.some(id=>currentIds.has(id)&&!remove.includes(id)||add.includes(id));
-   if(!hasStaff&&!currentIds.has(SUSPENDED)&&!hasHierarchy&&!currentIds.has(LISTENER)&&!add.includes(LISTENER))add.push(LISTENER);
-   if(lostStaff&&!hasStaff&&!currentIds.has(SUSPENDED)&&!hasHierarchy&&!add.includes(VISITOR)&&!add.includes(LISTENER))add.push(LISTENER);
+   // No hierarchy after a demotion => Listener; truly role-less => Visitor; Visitor-only stays Visitor.
+   if(!hasStaff&&!currentIds.has(SUSPENDED))add.push(...getBaseRoleAdds(before,currentIds,remove,add,guildId));
    const hasResearcher=currentIds.has(RESEARCHER);
    const hasResearcherParent=[STUDENT,PROFESSOR,COUNCIL,ARCH].some(id=>currentIds.has(id)||add.includes(id));
    if(hasResearcher&&!hasResearcherParent)remove.push(RESEARCHER);
@@ -142,7 +153,7 @@ function install(client,guildId,pool){
   queues.set(key,task);task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
  });
 }
-module.exports={institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
+module.exports={institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,getBaseRoleAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
 
 
 
