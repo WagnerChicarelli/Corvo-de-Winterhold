@@ -2,14 +2,15 @@ const {t,both,run,command:translateCommand}=require('./i18n');
 require('dotenv').config({quiet:true});
 const http=require('node:http');
 const {Client,Partials,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261215.11';
+const BUILD_NUMBER='20261215.12';
 const GIT_COMMIT=(process.env.RAILWAY_GIT_COMMIT_SHA||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
 const client=new Client({partials:[Partials.GuildMember],intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers]});
 let pool,dbReady=false,registered=false,checking=false;
 try{pool=require('./db');}catch(e){console.error('Database configuration unavailable:',e.code||e.name);}
-require('./exclusive-roles').install(client,guildId,pool); // Academic hierarchy, degree, school and suspension rules
+const hierarchy=require('./exclusive-roles');
+hierarchy.install(client,guildId,pool); // Academic hierarchy, degree, school and suspension rules
 const languages=require('./language');
 const languageReady=languages.install(client,guildId,pool);
 require('./permanent-death').install(client,guildId,pool);
@@ -96,6 +97,8 @@ client.on('localizedInteraction',async i=>{
    await languages.manage(pool,target,role,sub==='adicionar',i.user.id);
   }else if(sub==='adicionar'){
    if(target.roles.cache.has(role.id)){await i.reply({content:t('commands.already'),flags:64});return;}
+   if(hierarchy.lowerDegrees(new Set([...target.roles.cache.keys(),role.id])).includes(role.id))
+    return i.reply({content:t('commands.higherDegree'),flags:64});
    await target.roles.add(role,'Gerenciado por /cargo por '+i.user.tag);
   }else{
    if(!target.roles.cache.has(role.id)){await i.reply({content:t('commands.absent'),flags:64});return;}

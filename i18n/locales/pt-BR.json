@@ -136,6 +136,7 @@
   "commands.forbidden": "Seu cargo não permite atribuir ou remover esse cargo.",
   "commands.bots": "Somente a Staff pode gerenciar cargos de bots.",
   "commands.self": "Você não pode remover esse cargo de si mesmo por este comando.",
+  "commands.higherDegree": "O membro já possui um grau superior. Para rebaixá-lo, remova primeiro o grau atual.",
   "commands.already": "O membro já possui esse cargo.",
   "commands.absent": "O membro não possui esse cargo.",
   "commands.auditAdded": "🟢 Cargo atribuído",

@@ -31,15 +31,22 @@ async function sync(db,m,state,missing,pending){
  const fresh=await live();
  if(blocked(fresh))return;
  const target=new Set(held.filter(id=>eligible.has(id)&&fresh.guild.roles.cache.has(id)));
- if(R.needsVisitor(new Set([...target,...academic(fresh)])))target.add(R.VISITOR);
+ const combined=new Set([...target,...academic(fresh)]);
+ for(const id of R.lowerDegrees(combined))target.delete(id);
+ if(R.needsVisitor(combined))target.add(R.VISITOR);
  working.add(m.id);
  try{
   for(const id of target){
    if(blocked(fresh))return;
    if(!fresh.roles.cache.has(id))await fresh.roles.add(id,'Corvo · Devolução de cargos');
   }
-  const verified=await live();
-  if(blocked(verified)||[...target].some(id=>!verified.roles.cache.has(id)))return;
+  let verified=await live();
+  if(!blocked(verified)){
+   const lower=R.lowerDegrees(verified.roles.cache);
+   for(const id of lower)await verified.roles.remove(id,'Corvo · Manter apenas o grau mais alto');
+   if(lower.length)verified=await live();
+  }
+  if(blocked(verified)||R.lowerDegrees(verified.roles.cache).length||[...target].some(id=>!verified.roles.cache.has(id)))return;
   await db.query('UPDATE corvo.character_sessions SET held_roles=NULL WHERE guild_id=$1 AND user_id=$2 AND joined_at=$3',key);
  }finally{working.delete(m.id);}
 }

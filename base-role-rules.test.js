@@ -19,6 +19,7 @@ function fixture(){
  function member(id,ids,bot=false){
   const m={id,guild,communicationDisabledUntilTimestamp:ids.includes(SUSPENDED)?Date.now()+60000:null,user:{bot,displayAvatarURL:()=>''},roles:{
    cache:new Collection([guildId,...ids].map(k=>[k,role(k)])),
+   remove:async k=>{writes.push(['remove',id,k]);return member(id,[...members.get(id).roles.cache.keys()].filter(x=>x!==k&&x!==guildId));},
    set:async target=>{writes.push(['set',id]);return member(id,target);},
    add:async k=>{writes.push(['add',id,k]);return member(id,[...ids,k]);}
   }};
@@ -43,6 +44,20 @@ async function transition(before,after,expected){
  for(const id of [STAFF,SUSPENDED,V,L,S,R.PROFESSOR,R.COUNCIL,R.ARCH,R.RESEARCHER])
   assert.ok(!R.needsVisitor(new Set([guildId,id])));
  for(const id of [NOVICE,R.schools[0],'compatible'])assert.ok(R.needsVisitor(new Set([guildId,id])));
+ for(let i=0;i<R.degrees.length-1;i++){
+  const high=R.degrees[i],low=R.degrees[i+1];
+  await transition([S,low],[S,low,high],[S,high]);
+  await transition([S,high],[S,high,low],[S,high]);
+ }
+ const duplicate=fixture();
+ duplicate.member('grades',[S,...R.degrees.slice().reverse(),...extras]);
+ await duplicate.handlers.clientReady();
+ await duplicate.handlers.clientReady();
+ assert.deepEqual(new Set(duplicate.members.get('grades').roles.cache.keys()),new Set([guildId,S,R.MASTER,...extras]));
+ assert.equal(duplicate.writes.length,4);
+ const mixed=duplicate.member('batch',[S,NOVICE,R.degrees[3],R.degrees[1]]);
+ await duplicate.handlers.degreeConflict(mixed);
+ assert.deepEqual([...duplicate.members.get('batch').roles.cache.keys()],[guildId,S,R.degrees[1]]);
  await transition([L],[],[V]);
  await transition([V],[],[V]);
  await transition([V],[V,L],[L]);

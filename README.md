@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261215.11` · **Hospedagem** Railway
+**Versão do Corvo** `20261215.12` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -86,6 +86,7 @@ A indicação de Candidato a Arquimago é exclusiva da Staff. Pesquisador e Estu
 - Sem outra posição acadêmica, o membro recebe **Visitante**, inclusive após a remoção manual de Ouvinte ou do próprio Visitante. O Corvo também verifica essa regra na inicialização. Staff, membros pendentes ou suspensos e bots ficam de fora.
 - **Ouvinte** substitui Visitante. O idioma, a pendência de registro e os cargos auxiliares são preservados.
 - Ao matricular um membro manualmente, atribua **Estudante**. O Corvo retira Visitante ou Ouvinte e atribui **Novato** se faltar graduação.
+- Cada membro mantém apenas o maior grau entre **Mestre > Especialista > Adepto > Aprendiz > Novato**. Basta atribuir o grau superior pelo perfil ou por `/cargo`. Para rebaixar, remova o grau atual antes de atribuir o inferior. O Corvo confere duplicações na inicialização, na revisão periódica e na devolução dos cargos retidos.
 - **Pesquisador** é uma função adicional. Professor, Conselheiro e Arquimago recebem **Mestre**. O código mantém Professor para Conselheiro e Arquimago, que se substituem entre si.
 - A retirada de um cargo principal pode ativar o retorno ao nível anterior. Confira o perfil antes de fazer outra alteração.
 - Use **Castigo** no Discord para suspender, ajustar a duração ou liberar alguém. Para uma suspensão manual sem prazo, adicione **⛓️・Suspenso** no perfil do membro e retire o cargo para encerrar. Isso restringe o acesso pelos cargos e não inicia um castigo nativo. Se o castigo começar depois de uma suspensão manual, o cargo continuará após o prazo. Se você retirar o cargo durante um castigo ativo, o Corvo o recoloca até o fim do castigo. A devolução exige ficha concluída, fim do castigo e ausência de suspensão manual. Se houver PD, conclua a nova ficha. Quem sai e retorna começa uma nova sessão, sem herdar cargos da anterior. As permissões dos canais continuam sob controle da administração.

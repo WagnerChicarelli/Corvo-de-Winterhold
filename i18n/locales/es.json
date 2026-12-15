@@ -136,6 +136,7 @@
   "commands.forbidden": "Tu rol no permite asignar ni retirar ese rol.",
   "commands.bots": "Solo Staff puede gestionar los roles de los bots.",
   "commands.self": "No puedes quitarte ese rol con este comando.",
+  "commands.higherDegree": "El miembro ya tiene un grado superior. Para bajarlo de grado, retira primero el grado actual.",
   "commands.already": "El miembro ya tiene ese rol.",
   "commands.absent": "El miembro no tiene ese rol.",
   "commands.auditAdded": "🟢 Rol asignado",

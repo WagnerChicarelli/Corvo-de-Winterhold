@@ -61,3 +61,18 @@ test('Staff, bots, prazo nativo e reconciliação idempotente',async()=>{
  m.communicationDisabledUntilTimestamp=null;assert.ok(hold.needed(m,false,true));
  await sync();assert.deepEqual(cache,new Set([...original,'es']));
 });
+
+test('devolução mantém o grau superior, mesmo com duplicação antiga',async()=>{
+ const {cache,sync,state}=setup([...original,R.degrees[3],R.degrees[1]]);
+ cache.add(P);await sync();cache.delete(P);
+ await sync();
+ assert.deepEqual(cache,new Set(['es',R.STUDENT,R.schools[1],R.degrees[1]]));
+ assert.equal(state.held_roles,null);
+});
+test('devolução parcial preserva promoção feita antes da confirmação',async()=>{
+ const {cache,sync,state}=setup();
+ cache.add(P);await sync();cache.delete(P);cache.add(R.MASTER);
+ await sync();
+ assert.deepEqual(cache,new Set(['es',R.STUDENT,R.schools[1],R.MASTER]));
+ assert.equal(state.held_roles,null);
+});

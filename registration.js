@@ -2,7 +2,7 @@
 const {t,both,run,command:translateCommand}=require('./i18n');
 const {SlashCommandBuilder,PermissionFlagsBits:P,ChannelType,escapeMarkdown,MessageFlags}=require('discord.js');
 const {readFileSync}=require('node:fs');
-const {STAFF,SUSPENDED}=require('./exclusive-roles');
+const {STAFF,SUSPENDED,lowerDegrees}=require('./exclusive-roles');
 const hold=require('./role-hold');
 const {joins,mark}=require('./pre-entry');
 const life=require('./character-lifecycle');
@@ -244,6 +244,7 @@ function install(client,g,pool){
    const saved=new Set(enabled?(await pool.query('SELECT user_id FROM corvo.character_sessions WHERE guild_id=$1 AND held_roles IS NOT NULL',[g])).rows.map(x=>x.user_id):[]);
    for(const m of members){
     const record=records.get(m.id);
+    if(!m.user.bot&&!pending(m,record)&&!saved.has(m.id)&&lowerDegrees(m.roles.cache).length)client.emit('degreeConflict',m);
     if(!m.user.bot&&((enabled&&hold.needed(m,pending(m,record),saved.has(m.id)))||pending(m,record)!==m.roles.cache.has(cfg.role)||
       (record&&!['draft','done'].includes(record.stage))))await sync(m).catch(log);
    }

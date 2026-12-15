@@ -1,6 +1,7 @@
 const {t,both,run,command:translateCommand}=require('./i18n');
 const institutional=['1581897775904202862','1581897783558803468','1581897785140314243','1581897785869869119','1581897788101361774'];
 const PROFESSOR='1581897781981741157';
+// Highest first, independently of Discord role positions and event order.
 const degrees=['1581897792643932211','1581897798515687586','1581897801988702348','1581897805247553606','1581897806212370442'];
 const schools=['1581897807164350544','1581897808120778803','1581897808703787222','1581897812596101120','1581897813296681152'];
 const LISTENER='1581897785869869119';
@@ -77,13 +78,24 @@ async function restoreVisitor(member){
  await fresh.roles.add(VISITOR,'Corvo · Reconciliação de Visitante');
  return true;
 }
+function lowerDegrees(ids){
+ return degrees.filter(id=>ids.has(id)).slice(1);
+}
+async function repairDegrees(member){
+ if(member.user.bot||paused(member)||member.roles.cache.has(STAFF)||!lowerDegrees(member.roles.cache).length)return;
+ const fresh=await member.guild.members.fetch({user:member.id,force:true});
+ if(paused(fresh)||fresh.roles.cache.has(STAFF))return;
+ for(const id of lowerDegrees(fresh.roles.cache))
+  await fresh.roles.remove(id,'Corvo · Manter apenas o grau mais alto');
+}
 function resolve(before,after){
  const removed=new Set();
  const normalized=new Set(after);
  normalizeBase(normalized);
  for(const id of [VISITOR,LISTENER])if(after.has(id)&&!normalized.has(id))removed.add(id);
  const process=ids=>{const added=ids.filter(id=>after.has(id)&&!before.has(id));if(added.length===1)for(const id of ids)if(id!==added[0]&&after.has(id))removed.add(id);};
- process(degrees);process(schools);
+ for(const id of lowerDegrees(after))removed.add(id);
+ process(schools);
  const newProfessor=!before.has(PROFESSOR)&&after.has(PROFESSOR);
  if(newProfessor&&after.has(STUDENT))removed.add(STUDENT);
  if(newProfessor&&after.has(NOVICE))removed.add(NOVICE);
@@ -111,11 +123,13 @@ function install(client,guildId,pool){
   if(member.guild.id!==guildId||member.user.bot)return;
   return enqueue(member.id,async()=>{
    if(paused(member))return false;
+   await repairDegrees(member);
    if(needsVisitor(member.roles.cache))return restoreVisitor(member);
    await recoverStudent(member,pool);
    return false;
   });
  }
+ client.on('degreeConflict',m=>{if(m.guild.id===guildId)return enqueue(m.id,()=>repairDegrees(m));});
  client.on('guildMemberAvailable',m=>{timeouts.check(m);return recover(m);});
  client.on('clientReady',async()=>{
   try{
@@ -192,7 +206,10 @@ function install(client,guildId,pool){
    const actual=[...fresh.roles.cache.keys()].filter(id=>id!==guildId).sort();
    const target=[...desired].sort();
    if(actual.length!==target.length||actual.some((id,i)=>id!==target[i])){
-    if(target.length===actual.length+1&&needsVisitor(fresh.roles.cache)&&actual.every(id=>desired.has(id)))
+    const dropped=actual.filter(id=>!desired.has(id));
+    if(dropped.length&&dropped.every(id=>degrees.includes(id))&&target.every(id=>currentIds.has(id)||fresh.roles.cache.has(id))){
+     for(const id of dropped)await fresh.roles.remove(id,'Corvo · Manter apenas o grau mais alto');
+    }else if(target.length===actual.length+1&&needsVisitor(fresh.roles.cache)&&actual.every(id=>desired.has(id)))
      await fresh.roles.add(VISITOR,'Corvo · Reconciliação de Visitante');
     else await fresh.roles.set(target,'Corvo · Reconciliação acadêmica');
     console.log('Reconciled roles for '+key+'; removed '+actual.filter(id=>!desired.has(id)).length+', added '+target.filter(id=>!actual.includes(id)).length);
@@ -200,4 +217,4 @@ function install(client,guildId,pool){
   });
  });
 }
-module.exports={PENDING,admissionBase,admit,deferredGrade,academicIds,recoverStudent,needsNovice,institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,normalizeBase,needsVisitor,restoreVisitor,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
+module.exports={lowerDegrees,PENDING,admissionBase,admit,deferredGrade,academicIds,recoverStudent,needsNovice,institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,normalizeBase,needsVisitor,restoreVisitor,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
