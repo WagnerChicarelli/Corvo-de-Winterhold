@@ -1,12 +1,76 @@
-﻿const assert=require('node:assert/strict');
-const {getBaseRoleAdds,STUDENT,PROFESSOR,ARCH,COUNCIL,VISITOR,LISTENER,RESEARCHER,SUSPENDED}=require('./exclusive-roles');
-const set=(...x)=>new Set(x);
-assert.deepEqual(getBaseRoleAdds(set(),set()),[VISITOR],'no roles becomes Visitor');
-assert.deepEqual(getBaseRoleAdds(set(VISITOR),set(VISITOR)),[],'Visitor-only remains Visitor');
-assert.deepEqual(getBaseRoleAdds(set(LISTENER),set(LISTENER)),[],'Listener-only remains Listener');
-assert.deepEqual(getBaseRoleAdds(set(PROFESSOR),set()),[LISTENER],'losing academic hierarchy becomes Listener');
-assert.deepEqual(getBaseRoleAdds(set(PROFESSOR),set(VISITOR)),[LISTENER],'losing hierarchy replaces Visitor with Listener');
-assert.deepEqual(getBaseRoleAdds(set(),set(VISITOR)),[],'Visitor-only is preserved');
-assert.deepEqual(getBaseRoleAdds(set(),set(PROFESSOR)),[],'academic hierarchy prevents base fallback');
-assert.deepEqual(getBaseRoleAdds(set(),set(SUSPENDED)),[],'Suspended remains exclusive');
-console.log('Base-role fallback tests passed');
+'use strict';
+const assert=require('node:assert/strict');
+const {Collection}=require('discord.js');
+const R=require('./exclusive-roles');
+const {VISITOR:V,LISTENER:L,STUDENT:S,STAFF,SUSPENDED,NOVICE}=R;
+const guildId='1581867137860108483';
+const extras=['language','pending','compatible'];
+const role=id=>({id,name:({language:'🌐・Português (Brasil)',pending:'📋・Registro Pendente'})[id]||id});
+function fixture(){
+ const handlers={},members=new Map(),writes=[],reads=[];
+ const guild={id:guildId,members:{fetch:async options=>{
+  if(!options)return members;
+  reads.push(options.user);
+  return members.get(options.user);
+ }}};
+ const client={guilds:{cache:new Map([[guildId,guild]])},on:(e,f)=>handlers[e]=f,
+  channels:{fetch:async()=>({isTextBased:()=>true,send:async()=>{}})}};
+ R.install(client,guildId,{query:async()=>({rowCount:0})});
+ function member(id,ids,bot=false){
+  const m={id,guild,user:{bot,displayAvatarURL:()=>''},roles:{
+   cache:new Collection([guildId,...ids].map(k=>[k,role(k)])),
+   set:async target=>{writes.push(['set',id]);return member(id,target);},
+   add:async k=>{writes.push(['add',id,k]);return member(id,[...ids,k]);}
+  }};
+  members.set(id,m);return m;
+ }
+ return {member,members,handlers,writes,reads};
+}
+async function transition(before,after,expected){
+ const {member,members,handlers,writes}=fixture();
+ const old=member('u',[...before,...extras]),now=member('u',[...after,...extras]);
+ await handlers.guildMemberUpdate(old,now);
+ const final=members.get('u');
+ assert.deepEqual(new Set(final.roles.cache.keys()),new Set([guildId,...extras,...expected]));
+ assert.equal(writes.length,1);
+ await handlers.guildMemberUpdate(now,final);
+ await handlers.guildMemberUpdate(final,final);
+ assert.equal(writes.length,1,'no second write on Discord echo or duplicate');
+}
+(async()=>{
+ const onlyEveryone=new Set([guildId]);
+ assert.ok(R.needsVisitor(onlyEveryone));
+ for(const id of [STAFF,SUSPENDED,V,L,S,R.PROFESSOR,R.COUNCIL,R.ARCH,R.RESEARCHER])
+  assert.ok(!R.needsVisitor(new Set([guildId,id])));
+ for(const id of [NOVICE,R.schools[0],'compatible'])assert.ok(R.needsVisitor(new Set([guildId,id])));
+ await transition([L],[],[V]);
+ await transition([V],[],[V]);
+ await transition([V],[V,L],[L]);
+ await transition([L],[L,S],[S,NOVICE]);
+ await transition([V],[V,S],[S,NOVICE]);
+ await transition([S],[],[V]);
+ await transition([S,NOVICE],[NOVICE],[V,NOVICE]);
+ await transition([R.PROFESSOR],[],[S,NOVICE]);
+ await transition([R.PROFESSOR],[V],[S,NOVICE]);
+ const exact=fixture();
+ await exact.handlers.guildMemberUpdate(exact.member('test',[L,'pending']),exact.member('test',['pending']));
+ assert.deepEqual(exact.writes,[['add','test',V]]);
+ assert.ok(exact.members.get('test').roles.cache.has('pending'));
+ const {member,handlers,writes,reads,members}=fixture();
+ for(const id of [STAFF,SUSPENDED,V,L,R.ARCH])member(id,[id]);
+ member('bot',[],true);
+ const old=member('empty',[L,'pending']),now=member('empty',['pending']);
+ assert.deepEqual(R.academicIds(now),new Set());
+ assert.deepEqual(R.academicIds(old),new Set([L]));
+ await handlers.clientReady();await handlers.clientReady();
+ assert.deepEqual(writes,[['add','empty',V]]);assert.deepEqual(reads,['empty']);
+ const stale=member('promoted',[]);member('promoted',[L]);
+ await handlers.guildMemberAvailable(stale);
+ assert.equal(writes.length,1);
+ const v=member('admitted',[...extras,V]);
+ await R.admit(v,L);
+ assert.deepEqual(new Set(members.get(v.id).roles.cache.keys()),new Set([guildId,...extras,L]));
+ await R.admit(members.get(v.id),S);
+ assert.deepEqual(new Set(members.get(v.id).roles.cache.keys()),new Set([guildId,...extras,S]));
+ console.log('Base-role event, restart and admission tests passed');
+})().catch(e=>{console.error(e);process.exitCode=1;});

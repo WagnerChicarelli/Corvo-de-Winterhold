@@ -1,7 +1,7 @@
 'use strict';
 const {EmbedBuilder,Events,escapeMarkdown}=require('discord.js');
 const {createHash}=require('node:crypto');
-const {VISITOR,managed,SUSPENDED}=require('./exclusive-roles');
+const {VISITOR,needsVisitor}=require('./exclusive-roles');
 const ENTRY='1581914941080739963',EXIT='1581915146647900310';
 const missing='Não disponível';
 const stamp=ms=>Number.isFinite(ms)?'<t:'+Math.floor(ms/1000)+':F>':missing;
@@ -45,7 +45,7 @@ async function visitorStatus(m){
   const fresh=await m.guild.members.fetch({user:m.id,force:true});
   if(m.joinedTimestamp!=null&&fresh.joinedTimestamp!==m.joinedTimestamp)return missing;
   if(fresh.roles.cache.has(VISITOR))return 'Já atribuído';
-  if([...fresh.roles.cache.keys()].some(id=>managed.has(id)||id===SUSPENDED))
+  if(!needsVisitor(fresh.roles.cache))
    return 'Não atribuído (cargo incompatível)';
   await fresh.roles.add(VISITOR,'Corvo · Entrada no servidor');
   return 'Atribuído';

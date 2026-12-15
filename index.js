@@ -2,7 +2,7 @@ const {t,both,run,command:translateCommand}=require('./i18n');
 require('dotenv').config({quiet:true});
 const http=require('node:http');
 const {Client,Partials,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261215.6';
+const BUILD_NUMBER='20261215.7';
 const GIT_COMMIT=(process.env.RAILWAY_GIT_COMMIT_SHA||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}

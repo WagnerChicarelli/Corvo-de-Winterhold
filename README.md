@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261215.6` · **Hospedagem** Railway
+**Versão do Corvo** `20261215.7` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -83,6 +83,8 @@ A indicação de Candidato a Arquimago é exclusiva da Staff. Pesquisador e Estu
 
 ### Regras automáticas
 
+- Sem outra posição acadêmica, o membro recebe **Visitante**, inclusive após a remoção manual de Ouvinte ou do próprio Visitante. O Corvo também verifica essa regra na inicialização. Staff, membros suspensos e bots ficam de fora.
+- **Ouvinte** substitui Visitante. O idioma, a pendência de registro e os cargos auxiliares são preservados.
 - Ao matricular um membro manualmente, atribua **Estudante**. O Corvo retira Visitante ou Ouvinte e atribui **Novato** se faltar graduação.
 - **Pesquisador** é uma função adicional. Professor, Conselheiro e Arquimago recebem **Mestre**. O código mantém Professor para Conselheiro e Arquimago, que se substituem entre si.
 - A retirada de um cargo principal pode ativar o retorno ao nível anterior. Confira o perfil antes de fazer outra alteração.

@@ -24,12 +24,10 @@ function admissionBase(m){
 async function admit(m,target){
  const base=admissionBase(m);
  if(!base||![LISTENER,STUDENT].includes(target)||base==='Ouvinte'&&target===LISTENER)throw Error('Invalid admission');
- const before=academicIds(m),desired=new Set(m.roles.cache.keys());
+ const desired=new Set(m.roles.cache.keys());
  desired.delete(m.guild.id);
  desired.add(target);
- for(const id of resolve(before,new Set([...before,target])))if(id===VISITOR||id===LISTENER)desired.delete(id);
- desired.delete(VISITOR);
- if(target===STUDENT)desired.delete(LISTENER);
+ normalizeBase(desired);
  await m.roles.set([...desired],'Corvo · Admissão acadêmica');
 }
 async function deferredGrade(pool,m){
@@ -55,47 +53,35 @@ function getDemotionAdds(before,after){
  if(before.has(PROFESSOR)&&!after.has(PROFESSOR)&&!after.has(COUNCIL)&&!after.has(ARCH)){if(!after.has(STUDENT))added.push(STUDENT);return added;}
  return added;
 }
-function getBaseRoleAdds(before,after,remove=[],add=[],guildId=null){
- const hierarchy=[STUDENT,RESEARCHER,PROFESSOR,COUNCIL,ARCH];
- const hasHierarchy=hierarchy.some(id=>(after.has(id)&&!remove.includes(id))||add.includes(id));
- if(hasHierarchy)return [];
- if(after.has(SUSPENDED))return [];
- if(after.has(LISTENER)||add.includes(LISTENER))return [];
- const lostHierarchy=hierarchy.some(id=>before.has(id)&&!after.has(id));
- const onlyVisitor=after.has(VISITOR)&&!lostHierarchy&&[...after].every(id=>id===guildId||id===VISITOR||id===STAFF||id===SUSPENDED);
- if(onlyVisitor)return [];
- const remainingNonDefault=[...after].some(id=>id!==VISITOR&&id!==LISTENER&&id!==STAFF&&id!==SUSPENDED);
- if(lostHierarchy||remainingNonDefault)return [LISTENER];
- const hasAnyRole=[...after].some(id=>id!==guildId&&id!==STAFF&&id!==SUSPENDED);
- return hasAnyRole?[]:[VISITOR];
+// Only positions determine the base role. @everyone, integrations, grades,
+// schools and registration metadata do not imply an admission as Listener.
+const positions=[STUDENT,RESEARCHER,...SENIOR_ACADEMIC];
+function normalizeBase(ids){
+ if(ids.has(STAFF)||ids.has(SUSPENDED))return;
+ const higher=positions.some(id=>ids.has(id));
+ if(higher)ids.delete(LISTENER);
+ if(ids.has(LISTENER)||higher)ids.delete(VISITOR);
+ else ids.add(VISITOR);
+}
+function needsVisitor(ids){
+ const target=new Set(ids.keys());
+ normalizeBase(target);
+ return target.has(VISITOR)&&!ids.has(VISITOR);
+}
+async function restoreVisitor(member){
+ if(member.user.bot||!needsVisitor(member.roles.cache))return false;
+ const fresh=await member.guild.members.fetch({user:member.id,force:true});
+ if(!needsVisitor(fresh.roles.cache))return false;
+ await fresh.roles.add(VISITOR,'Corvo · Reconciliação de Visitante');
+ return true;
 }
 function resolve(before,after){
  const removed=new Set();
- const newListener=!before.has(LISTENER)&&after.has(LISTENER);
- const newVisitor=!before.has(VISITOR)&&after.has(VISITOR);
- if(after.has(LISTENER)&&after.has(VISITOR)){
-  removed.add(VISITOR);
-  if(!before.has(LISTENER))return [...removed];
- }
- if(before.has(LISTENER)&&after.has(LISTENER)){
-  const gainedAbove=[...after].some(id=>id!==LISTENER&&!before.has(id)&&id!==VISITOR&&id!==SUSPENDED);
-  if(gainedAbove)removed.add(LISTENER);
-  else for(const id of after)if(id!==LISTENER)removed.add(id);
-  return [...removed];
- }
- if(before.has(VISITOR)&&after.has(VISITOR)){
-  const gainedAbove=[...after].some(id=>id!==VISITOR&&!before.has(id)&&id!==LISTENER&&id!==SUSPENDED);
-  if(gainedAbove)removed.add(VISITOR);
-  else for(const id of after)if(id!==VISITOR)removed.add(id);
-  return [...removed];
- }
- if(after.has(LISTENER)||after.has(VISITOR)){
-  const anchor=after.has(LISTENER)?LISTENER:VISITOR;
-  for(const id of after)if(id!==anchor)removed.add(id);
-  return [...removed];
- }
+ const normalized=new Set(after);
+ normalizeBase(normalized);
+ for(const id of [VISITOR,LISTENER])if(after.has(id)&&!normalized.has(id))removed.add(id);
  const process=ids=>{const added=ids.filter(id=>after.has(id)&&!before.has(id));if(added.length===1)for(const id of ids)if(id!==added[0]&&after.has(id))removed.add(id);};
- process(institutional.filter(id=>id!==STUDENT&&id!==RESEARCHER));process(degrees);process(schools);
+ process(degrees);process(schools);
  const newProfessor=!before.has(PROFESSOR)&&after.has(PROFESSOR);
  if(newProfessor&&after.has(STUDENT))removed.add(STUDENT);
  if(newProfessor&&after.has(NOVICE))removed.add(NOVICE);
@@ -108,22 +94,38 @@ function resolve(before,after){
 }
 // Registration is independent of grades, base roles and suspension snapshots.
 const control=role=>require('./language').isLanguage(role)||role?.name==='📋・Registro Pendente';
-const academicIds=m=>new Set([...m.roles.cache.values()].filter(r=>!control(r)).map(r=>r.id));
+const academicIds=m=>new Set([...m.roles.cache.values()].filter(r=>r.id!==m.guild?.id&&!control(r)).map(r=>r.id));
 function install(client,guildId,pool){
- const seniorRoles=[STUDENT,PROFESSOR,ARCH,COUNCIL,institutional[1]];
  const ready=pool?pool.query(`CREATE TABLE IF NOT EXISTS corvo_suspended_roles (guild_id text NOT NULL,user_id text NOT NULL,role_ids jsonb NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(guild_id,user_id))`):Promise.reject(new Error("Database unavailable for suspension snapshots"));
  ready.catch(e=>console.error("Suspension snapshot table unavailable:",e.code||e.name));
  const queues=new Map();
+ function enqueue(key,work){
+  const task=(queues.get(key)||Promise.resolve()).then(work)
+   .catch(e=>console.error('Role compatibility failed:',e.code||e.name));
+  queues.set(key,task);
+  task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
+  return task;
+ }
  function recover(member){
-  if(member.guild.id!==guildId)return;
-  return recoverStudent(member,pool).catch(e=>console.error('Student recovery failed:',e.code||e.name));
+  if(member.guild.id!==guildId||member.user.bot)return;
+  return enqueue(member.id,async()=>{
+   if(needsVisitor(member.roles.cache))return restoreVisitor(member);
+   await recoverStudent(member,pool);
+   return false;
+  });
  }
  client.on('guildMemberAvailable',recover);
  client.on('clientReady',async()=>{
   try{
    const members=await client.guilds.cache.get(guildId).members.fetch();
-   for(const member of members.values())await recover(member);
-  }catch(e){console.error('Student cache warmup failed:',e.code||e.name);}
+   let humans=0,restored=0;
+   for(const member of members.values()){
+    if(member.user.bot)continue;
+    humans++;
+    if(await recover(member))restored++;
+   }
+   console.log('Base roles checked',humans,'restored',restored);
+  }catch(e){console.error('Role warmup failed:',e.code||e.name);}
  });
  async function logRoleChanges(oldMember,newMember){
   const before=academicIds(oldMember),after=academicIds(newMember);
@@ -146,15 +148,13 @@ function install(client,guildId,pool){
   const before=academicIds(old),after=academicIds(m);
   if(before.size===after.size&&[...before].every(id=>after.has(id)))return;
   logRoleChanges(old,m).catch(()=>{});
-  const gainedStaff=!before.has(STAFF)&&after.has(STAFF),lostStaff=before.has(STAFF)&&!after.has(STAFF);
   const suspensionAdded=!before.has(SUSPENDED)&&after.has(SUSPENDED);
   const suspensionRemoved=before.has(SUSPENDED)&&!after.has(SUSPENDED);
-  const lostSenior=seniorRoles.some(id=>before.has(id)&&!after.has(id));
   const changed=exclusive.some(id=>before.has(id)!==after.has(id))||before.has(COUNCIL)!==after.has(COUNCIL)||before.has(STAFF)!==after.has(STAFF)||before.has(SUSPENDED)!==after.has(SUSPENDED)||after.has(SUSPENDED)&&[...after].some(id=>id!==m.guild.id&&id!==SUSPENDED);
   if(!changed)return;
   const key=m.id;
-  const task=(queues.get(key)||Promise.resolve()).then(async()=>{
-   const fresh=await m.guild.members.fetch({user:key,force:true});
+  return enqueue(key,async()=>{
+   let fresh=await m.guild.members.fetch({user:key,force:true});
    const hasStaff=fresh.roles.cache.has(STAFF);
    if(suspensionAdded){
     if(!pool)throw new Error('Database unavailable; cannot safely suspend without saving roles');
@@ -169,7 +169,7 @@ function install(client,guildId,pool){
     if(saved.rowCount){
      const ids=saved.rows[0].role_ids.filter(id=>id!==guildId&&id!==SUSPENDED);
      const valid=ids.filter(id=>fresh.guild.roles.cache.has(id)&&!control(fresh.guild.roles.cache.get(id)));
-     if(valid.length)await fresh.roles.add(valid,'Corvo: restore roles after suspension');
+     if(valid.length)fresh=await fresh.roles.add(valid,'Corvo: restore roles after suspension');
      await pool.query('DELETE FROM corvo_suspended_roles WHERE guild_id=$1 AND user_id=$2',[guildId,key]);
      console.log('Restored '+valid.length+' roles after suspension for '+key);
     }else console.warn('No saved role snapshot for unsuspended member '+key);
@@ -178,12 +178,9 @@ function install(client,guildId,pool){
    if(fresh.roles.cache.has(SUSPENDED))remove=fresh.roles.cache.filter(role=>!control(role)&&role.id!==fresh.guild.id&&role.id!==SUSPENDED).map(role=>role.id);
    else if(hasStaff)remove=exclusive.filter(id=>fresh.roles.cache.has(id));
    else remove=resolve(before,academicIds(fresh));
-   const exclusiveAnchor=fresh.roles.cache.has(SUSPENDED)?SUSPENDED:fresh.roles.cache.has(LISTENER)?LISTENER:fresh.roles.cache.has(VISITOR)?VISITOR:null;
    remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&id!==STAFF&&id!==SUSPENDED);
    const currentIds=academicIds(fresh);
    const add=getDemotionAdds(before,currentIds);
-   // No hierarchy after a demotion => Listener; truly role-less => Visitor; Visitor-only stays Visitor.
-   if(!hasStaff&&!currentIds.has(SUSPENDED))add.push(...getBaseRoleAdds(before,currentIds,remove,add,guildId));
    const hasResearcher=currentIds.has(RESEARCHER);
    const hasResearcherParent=[STUDENT,PROFESSOR,COUNCIL,ARCH].some(id=>currentIds.has(id)||add.includes(id));
    if(hasResearcher&&!hasResearcherParent)remove.push(RESEARCHER);
@@ -203,6 +200,7 @@ function install(client,guildId,pool){
    const desired=new Set(currentIds);
    for(const id of remove)desired.delete(id);
    if(!desired.has(SUSPENDED))for(const id of add)desired.add(id);
+   normalizeBase(desired);
    if(pool&&before.has(STUDENT)&&!desired.has(SUSPENDED)&&(!desired.has(STUDENT)||degrees.some(id=>desired.has(id))))
     await pool.query('UPDATE public.corvo_admissoes SET defer_grade=false WHERE guild_id=$1 AND user_id=$2 AND defer_grade',[guildId,key]);
    if(needsNovice(desired)&&!await deferredGrade(pool,fresh))desired.add(NOVICE);
@@ -211,11 +209,12 @@ function install(client,guildId,pool){
    const actual=[...fresh.roles.cache.keys()].filter(id=>id!==guildId).sort();
    const target=[...desired].sort();
    if(actual.length!==target.length||actual.some((id,i)=>id!==target[i])){
-    await fresh.roles.set(target,'Corvo build 20261214.1: reconcile member roles');
-    console.log('[BUILD 20261214.1] Reconciled roles for '+key+'; removed '+actual.filter(id=>!desired.has(id)).length+', added '+target.filter(id=>!currentIds.has(id)).length);
+    if(target.length===actual.length+1&&needsVisitor(fresh.roles.cache)&&actual.every(id=>desired.has(id)))
+     await fresh.roles.add(VISITOR,'Corvo · Reconciliação de Visitante');
+    else await fresh.roles.set(target,'Corvo · Reconciliação acadêmica');
+    console.log('Reconciled roles for '+key+'; removed '+actual.filter(id=>!desired.has(id)).length+', added '+target.filter(id=>!actual.includes(id)).length);
    }
-  }).catch(e=>console.error('Role compatibility failed:',e.code||e.name));
-  queues.set(key,task);task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
+  });
  });
 }
-module.exports={admissionBase,admit,deferredGrade,academicIds,recoverStudent,needsNovice,institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,getBaseRoleAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
+module.exports={admissionBase,admit,deferredGrade,academicIds,recoverStudent,needsNovice,institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,normalizeBase,needsVisitor,restoreVisitor,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
