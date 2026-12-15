@@ -62,27 +62,44 @@ async function findMessage(channel,match){
   before=batch.lastKey();
  }
 }
-function checkArchive(ch){
- if(!ch||ch.parentId!==ADMIN||ch.type!==ChannelType.GuildText)throw Error('Arquivo inválido');
+const COUNCIL_CATEGORY='1581897832565178500';
+const readers=['1581897777217019964','1581897775904202862'];
+const blocked=[P.SendMessages,P.AddReactions,P.CreatePublicThreads,P.CreatePrivateThreads,P.SendMessagesInThreads];
+function checkArchive(ch,council=false){
+ if(!ch||ch.parentId!==(council?COUNCIL_CATEGORY:ADMIN)||ch.type!==ChannelType.GuildText)throw Error('Arquivo inválido');
  const rules=ch.permissionOverwrites.cache;
+ const allowed=[STAFF,ch.client.user.id,...(council?readers:[])];
  if(!rules.get(ch.guild.id)?.deny.has(P.ViewChannel)||
-  rules.some(o=>o.allow.has(P.ViewChannel)&&![STAFF,ch.client.user.id].includes(o.id)))
+  rules.some(o=>o.allow.has(P.ViewChannel)&&!allowed.includes(o.id))||
+  (council&&readers.some(id=>!rules.get(id)?.deny.has(blocked)||!rules.get(id).allow.has(P.ViewChannel))))
   throw Error('Arquivo sem privacidade');
+}
+async function archiveChannel(guild,channels,id,council){
+ const name=council?'📖・personagens-do-colégio':'📋・fichas-de-personagens';
+ const parent=council?COUNCIL_CATEGORY:ADMIN;
+ let ch=channels.get(id)||channels.find(c=>c?.name===name);
+ if(!ch)ch=await guild.channels.create({name,parent,type:0,permissionOverwrites:[
+  {id:guild.id,type:0,deny:[P.ViewChannel,...blocked]},
+  {id:STAFF,type:0,allow:[P.ViewChannel,P.ReadMessageHistory,P.SendMessages]},
+  {id:guild.client.user.id,type:1,allow:[P.ViewChannel,P.ReadMessageHistory,P.SendMessages,P.EmbedLinks]},
+  ...(council?readers.map(id=>({id,type:0,allow:[P.ViewChannel,P.ReadMessageHistory],deny:blocked})):[])]});
+ checkArchive(ch,council);
+ return ch;
 }
 
 const ENTRY='1581897827653787789';
 const fields=[
  ['nome','Nome do personagem',26],['raca','Raça do personagem',25],['idade','Idade do personagem em anos',6],
- ['origem','Local de origem',90],['historia','História do personagem',450],['objetivo','Objetivo no Colégio',300]
+ ['cidadania','Cidadania',90],['faccao','Facção / Clã / Corte',100],['profissao','Profissão',100]
 ];
 const nickname=data=>data.nome+' | '+data.raca;
 function panel(){
  return {allowedMentions:quiet,embeds:[{title:'📜 Registro de personagem',color:0x5865f2,
- description:'Antes de entrar no Colégio, registre seu personagem. O cadastro é obrigatório para todos, exceto a Staff. Quem já faz parte do Colégio mantém seus cargos.\n\n**1 · Identidade** — nome, raça e idade.\n**2 · Trajetória** — origem, história e objetivo no Colégio.\n\nUse apenas dados fictícios. Seu apelido ficará visível como **Nome | Raça**. A ficha vai para o arquivo administrativo. Para continuar um cadastro interrompido, use o mesmo botão.'}],
+ description:'Antes de entrar no Colégio, registre seu personagem. O cadastro é obrigatório para todos, exceto a Staff. Quem já faz parte do Colégio mantém seus cargos.\n\n**1 · Identidade** — nome, raça e idade.\n**2 · Vínculos** — cidadania, facção/clã/corte e profissão. Todos os campos são obrigatórios.\n\nUse apenas dados fictícios. Seu apelido ficará visível como **Nome | Raça**. A Staff, o Conselho e o Arquimago poderão ler a ficha. Para continuar um cadastro interrompido, use o mesmo botão.'}],
  components:row(button('start','Registrar ou continuar'))};
 }
 function modal(step,data={}){
- return {title:step===1?'1 de 2 · Identidade':'2 de 2 · Trajetória',custom_id:'reg:save:'+step,
+ return {title:step===1?'1 de 2 · Identidade':'2 de 2 · Vínculos',custom_id:'reg:save:'+step,
  components:fields.slice((step-1)*3,step*3).map(([id,label,max])=>({type:18,label,component:{
   type:4,style:max>100?2:1,custom_id:id,required:true,min_length:id==='idade'?1:2,max_length:max,value:data[id]||''}}))};
 }
@@ -115,20 +132,15 @@ async function setup(guild,pool){
   if(role.name!==ROLE||role.permissions.bitfield!==0n||role.mentionable||role.hoist||!role.editable)throw Error('Cargo de registro inválido');
   const entry=channels.get(ENTRY);
   if(!entry||entry.type!==0)throw Error('Canal de entrada indisponível');
-  const archiveName='📋・fichas-de-personagens';
-  let archive=channels.get(cfg?.archive_id)||channels.find(c=>c.name===archiveName);
-  if(!archive)archive=await guild.channels.create({name:archiveName,parent:ADMIN,type:0,permissionOverwrites:[
-   {id:guild.id,deny:[P.ViewChannel]},
-   {id:STAFF,allow:[P.ViewChannel,P.ReadMessageHistory]},
-   {id:guild.client.user.id,allow:[P.ViewChannel,P.ReadMessageHistory,P.SendMessages,P.EmbedLinks]}]});
-  checkArchive(archive);
+  const archive=await archiveChannel(guild,channels,cfg?.archive_id,false);
+  const council=await archiveChannel(guild,channels,cfg?.council_id,true);
   let msg;
   if(cfg?.panel_id)try{msg=await entry.messages.fetch({message:cfg.panel_id,force:true});}catch(e){if(e.code!==10008)throw e;}
   if(!msg)msg=await findMessage(entry,m=>m.components[0]?.components[0]?.customId==='reg:start');
   if(!msg)msg=await entry.send({...panel(),flags:MessageFlags.SuppressNotifications});
   if(!msg.pinned)await msg.pin('Pré-entrada do Colégio').catch(e=>console.error('Registro: fixação',e.code));
-  await db.query('INSERT INTO corvo.registration_config(guild_id,role_id,entry_id,archive_id,panel_id) VALUES($1,$2,$3,$4,$5) ON CONFLICT(guild_id) DO UPDATE SET role_id=excluded.role_id,entry_id=excluded.entry_id,archive_id=excluded.archive_id,panel_id=excluded.panel_id',[guild.id,role.id,entry.id,archive.id,msg.id]);
-  return {role:role.id,archive:archive.id,panel:msg.id};
+  await db.query('INSERT INTO corvo.registration_config(guild_id,role_id,entry_id,archive_id,panel_id,council_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(guild_id) DO UPDATE SET role_id=excluded.role_id,entry_id=excluded.entry_id,archive_id=excluded.archive_id,panel_id=excluded.panel_id,council_id=excluded.council_id',[guild.id,role.id,entry.id,archive.id,msg.id,council.id]);
+  return {role:role.id,archive:archive.id,council:council.id,panel:msg.id};
  });
 }
 async function get(db,g,u){
@@ -147,15 +159,22 @@ async function finish(db,m,cfg,record){
   record.stage='named';
  }
  if(record.stage==='named'){
-  const channel=await m.guild.channels.fetch(cfg.archive,{force:true});
-  checkArchive(channel);
+  for(const council of [false,true]){
+  if(!council&&record.message_id)continue;
+  const channel=await m.guild.channels.fetch(council?cfg.council:cfg.archive,{force:true});
+  checkArchive(channel,council);
   const tag='Ficha • '+m.id;
   const existing=await findMessage(channel,msg=>msg.embeds[0]?.footer?.text===tag);
   const msg=existing||await channel.send({allowedMentions:quiet,flags:MessageFlags.SuppressNotifications,
-   nonce:m.id,enforceNonce:true,embeds:[{title:'📜 Registro de personagem',color:0x5865f2,footer:{text:tag},
+   nonce:(council?'c':'s')+m.id,enforceNonce:true,embeds:[{title:'📜 Registro de personagem',color:0x5865f2,footer:{text:tag},
    fields:fields.map(([id,name])=>({name,value:escapeMarkdown(record.data[id])}))}]});
-  await db.query("UPDATE corvo.characters SET stage='published',message_id=$3,updated_at=now() WHERE guild_id=$1 AND user_id=$2 AND stage='named'",[...key,msg.id]);
+  if(!council){
+   await db.query("UPDATE corvo.characters SET message_id=$3 WHERE guild_id=$1 AND user_id=$2 AND stage='named'",[...key,msg.id]);
+   continue;
+  }
+  await db.query("UPDATE corvo.characters SET stage='published',council_message_id=$3,updated_at=now() WHERE guild_id=$1 AND user_id=$2 AND stage='named'",[...key,msg.id]);
   record.stage='published';
+  }
  }
  if(record.stage==='published'){
   await mark(m,cfg.role,false);

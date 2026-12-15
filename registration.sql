@@ -12,3 +12,5 @@ CREATE TABLE IF NOT EXISTS corvo.characters (
 ALTER TABLE corvo.characters ENABLE ROW LEVEL SECURITY;
 ALTER TABLE corvo.registration_config ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON corvo.characters,corvo.registration_config FROM PUBLIC, anon, authenticated;
+ALTER TABLE corvo.registration_config ADD COLUMN IF NOT EXISTS council_id text;
+ALTER TABLE corvo.characters ADD COLUMN IF NOT EXISTS council_message_id text;

@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict');
 const r=require('./registration'),a=require('./exclusive-roles');
-const data={nome:'Luna',raca:'Nord',idade:'21',origem:'Riften',historia:'Aprendeu a ler runas.',objetivo:'Estudar magia'};
+const data={nome:'Luna',raca:'Nord',idade:'21',cidadania:'Riften',faccao:'Clã Lunar',profissao:'Maga'};
 function member(id,ids=[],bot=false){
  const cache=new Map(ids.map(id=>[id,{id,name:id==='role'?'📋・Registro Pendente':id}]));
  return {id,user:{bot},roles:{cache,add:async id=>cache.set(id,{id}),remove:async id=>cache.delete(id)}};
@@ -53,22 +53,24 @@ test('persistência e recuperação sem duplicar registro, apelido ou publicaç�
   const m=member('user',['role',a.SUSPENDED]);
   let sends=0,names=0;
   const archive={type:0,parentId:'1581897920117219478',guild:{id:'guild'},client:{user:{id:'bot'}},
-   permissionOverwrites:{cache:{get:()=>({deny:{has:()=>true}}),some:()=>false}},
+   permissionOverwrites:{cache:{get:()=>({deny:{has:()=>true},allow:{has:()=>true}}),some:()=>false}},
    messages:{fetch:async()=>new MapWithFind()},send:async()=>{sends++;return {id:'msg'}}};
   class MapWithFind extends Map {find(){return undefined}}
   m.guild={id:'guild',channels:{fetch:async()=>null}};
   m.setNickname=async()=>{throw Error('permission')};
-  const run=async()=>r.finish(db,m,{role:'role'},await get());
+  const run=async()=>r.finish(db,m,{role:'role',council:'c'},await get());
   await assert.rejects(run);assert.equal((await get()).stage,'saved');
   m.setNickname=async nick=>{names++;assert.equal(nick,'Luna | Nord')};
   await assert.rejects(run);assert.equal((await get()).stage,'named');
-  m.guild.channels.fetch=async()=>archive;
+  m.guild.channels.fetch=async id=>id==='c'?null:archive;
+  await assert.rejects(run);assert.equal((await get()).message_id,'msg');
+  m.guild.channels.fetch=async id=>id==='c'?{...archive,parentId:'1581897832565178500'}:archive;
   const remove=m.roles.remove;
   m.roles.remove=async()=>{throw Error('role')};
   await assert.rejects(run);assert.equal((await get()).stage,'published');
   m.roles.remove=remove;
   await run();await run();
-  assert.equal((await get()).stage,'done');assert.equal(names,1);assert.equal(sends,1);
+  assert.equal((await get()).stage,'done');assert.equal(names,1);assert.equal(sends,2);
   assert.ok(m.roles.cache.has(a.SUSPENDED));assert.ok(!m.roles.cache.has('role'));
  }finally{await conn.query('ROLLBACK');conn.release();await pool.end();}
 });
