@@ -66,15 +66,16 @@ test('criação idempotente, reaproveitamento e leitura pública',async()=>{
  const ch=(id,name)=>({id,name,parentId,type:0,setTopic:async()=>{},permissionOverwrites:{cache:new Map(),set:async()=>{}}});
  all.set('existing',ch('existing','📢・avisos'));
  let creates=0;
- const guild={id:'g',client:{user:{id:'bot'}},channels:{fetch:async()=>all,create:async opts=>{
+ const guild={id:'g',client:{user:{id:'bot'},rest:{put:async(route,{body})=>assert.equal(body.type,0)}},channels:{fetch:async()=>all,create:async opts=>{
+  assert.ok(opts.permissionOverwrites.every(o=>o.type===0));
   const c=ch('new',opts.name);all.set(c.id,c);creates++;return c;
  }}};
  const ids=await news.ensureChannels(guild);
  assert.equal(ids.pt,'existing');
  assert.deepEqual(await news.ensureChannels(guild,ids),ids);assert.equal(creates,1);
  const perms=news.permissions(guild),rule=id=>perms.find(p=>p.id===id);
- assert.equal(perms.length,5);
- for(const id of ['bot',roles.STAFF,roles.ARCH,roles.COUNCIL])assert.ok(rule(id).allow.includes(P.SendMessages));
+ assert.equal(perms.length,4);assert.ok(!rule('bot'));
+ for(const id of [roles.STAFF,roles.ARCH,roles.COUNCIL])assert.ok(rule(id).allow.includes(P.SendMessages));
  assert.ok(rule('g').allow.includes(P.ViewChannel)&&rule('g').allow.includes(P.ReadMessageHistory));
  for(const p of [P.SendMessages,P.AddReactions,P.CreatePublicThreads,P.CreatePrivateThreads,P.SendMessagesInThreads])
   assert.ok(rule('g').deny.includes(p));

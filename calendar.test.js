@@ -37,7 +37,8 @@ test('consulta privada e navegação sem editar o painel',async()=>{
 });
 test('visibilidade herdada, escrita restrita',()=>{
  const mask=P.SendMessages|P.CreatePublicThreads|P.CreatePrivateThreads|P.AddReactions|P.SendMessagesInThreads;
- const list=permissions({guild_id:'g',permission_overwrites:[{id:'g',type:0,allow:'0',deny:String(P.ViewChannel)},{id:'student',type:0,allow:String(P.ViewChannel|mask),deny:'0'}]},'bot');
+ const list=permissions({guild_id:'g',permission_overwrites:[{id:'member',type:1},{id:'bot',type:1},{id:'pending',type:0},{id:'g',type:0,allow:'0',deny:String(P.ViewChannel)},{id:'student',type:0,allow:String(P.ViewChannel|mask),deny:'0'}]},'pending');
+ assert.equal(list.length,3);assert.ok(list.every(o=>o.type===0&&o.id!=='pending'));
  assert.ok(BigInt(list[0].deny)&P.ViewChannel);
  assert.ok(BigInt(list[1].allow)&P.ViewChannel);
  for(const o of list.slice(0,2)){assert.equal(BigInt(o.allow)&mask,0n);assert.equal(BigInt(o.deny)&mask,mask);}

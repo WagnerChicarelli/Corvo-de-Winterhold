@@ -1,4 +1,5 @@
 'use strict';
+const {syncRoles}=require('./channel-roles');
 const {readFileSync}=require('node:fs');
 const {EmbedBuilder,SlashCommandBuilder,PermissionFlagsBits:P,ModalBuilder,LabelBuilder,TextInputBuilder,TextInputStyle,ChannelType,escapeMarkdown}=require('discord.js');
 const {t,command}=require('./i18n');
@@ -15,8 +16,7 @@ const canPublish=m=>!!m&&!m.user.bot&&publishers.some(id=>m.roles.cache.has(id))
 const locale=key=>key==='pt'?'pt-BR':'es';
 function permissions(guild){
  return [{id:guild.id,type:0,allow:read,deny},
-  ...publishers.map(id=>({id,type:0,allow:write})),
-  {id:guild.client.user.id,type:1,allow:[...write,P.PinMessages]}];
+  ...publishers.map(id=>({id,type:0,allow:write}))];
 }
 function welcome(key){
  const lang=locale(key);
@@ -45,14 +45,6 @@ async function syncWelcome(db,ch,key,id){
  if(id!==msg.id)await db.query('UPDATE public.corvo_canais_avisos SET welcome_'+key+'=$2 WHERE guild_id=$1',[ch.guild.id,msg.id]);
  if(!msg.pinned)await msg.pin('Winterhold · '+key);
 }
-function matches(channel,desired){
- const actual=channel.permissionOverwrites.cache;
- const mask=bits=>(bits||[]).reduce((a,b)=>a|b,0n);
- return actual.size===desired.length&&desired.every(o=>{
-  const row=actual.get(o.id);
-  return row?.type===o.type&&row.allow.bitfield===mask(o.allow)&&row.deny.bitfield===mask(o.deny);
- });
-}
 async function ensureChannels(guild,saved={}){
  const all=await guild.channels.fetch();
  if(all.get(INFO)?.type!==ChannelType.GuildCategory)throw Error('Missing information category');
@@ -65,7 +57,7 @@ async function ensureChannels(guild,saved={}){
   if(!ch)ch=await guild.channels.create({name,topic,type:0,parent:INFO,permissionOverwrites:overwrites});
   if(!valid(ch))throw Error('Unexpected announcement channel');
   if(ch.topic!==topic)await ch.setTopic(topic);
-  if(!matches(ch,overwrites))await ch.permissionOverwrites.set(overwrites,'Winterhold · avisos');
+  await syncRoles(guild.client.rest,ch.id,ch.permissionOverwrites.cache.values(),overwrites,'Winterhold · avisos');
   result[key]=ch.id;
  }
  return result;

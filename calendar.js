@@ -1,5 +1,6 @@
 'use strict';
 const {t,both,run,command:translateCommand}=require('./i18n');
+const {syncRoles}=require('./channel-roles');
 const {Routes, PermissionFlagsBits:P, MessageFlags, escapeMarkdown}=require('discord.js');
 const category='1581897858859147396', staff='1581897774822068396';
 const name='📅・calendário-acadêmico', prefix='week:';
@@ -9,13 +10,13 @@ function monday(now=Date.now()){
  const local=Math.floor((+now-3*3600000)/day);
  return local-(local+3)%7;
 }
-function permissions(parent,bot){
+function permissions(parent,pendingRole){
  const blocked=P.SendMessages|P.AddReactions|P.CreatePublicThreads|P.CreatePrivateThreads|P.SendMessagesInThreads;
- const entries=new Map(parent.permission_overwrites.map(o=>[o.id,o]));
- for(const [id,type] of [[parent.guild_id,0],[staff,0],[bot,1]])
+ const entries=new Map(parent.permission_overwrites.filter(o=>o.type===0&&o.id!==pendingRole).map(o=>[o.id,o]));
+ for(const [id,type] of [[parent.guild_id,0],[staff,0]])
   if(!entries.has(id))entries.set(id,{id,type,allow:'0',deny:'0'});
  return [...entries.values()].map(({id,type,allow,deny})=>{
-  const write=id===bot||id===staff;
+  const write=id===staff;
   const grant=write?P.ViewChannel|P.ReadMessageHistory|P.SendMessages:P.ReadMessageHistory;
   return {id,type,allow:String((BigInt(allow)&~blocked)|grant),
    deny:String((BigInt(deny)|(write?0n:blocked))&~grant)};
@@ -56,15 +57,11 @@ async function publish(rest,guild,bot,db,body){
  const channels=await rest.get(Routes.guildChannels(guild));
  const parent=channels.find(c=>c.id===category&&c.type===4);
  if(!parent)throw Error('Categoria ausente');
- let overwrites=permissions({...parent,guild_id:guild},bot);
+ const {rows:[config]}=await db.query('SELECT role_id FROM corvo.registration_config WHERE guild_id=$1',[guild]);
+ const overwrites=permissions({...parent,guild_id:guild},config?.role_id);
  let ch=channels.find(c=>c.parent_id===category&&c.name===name&&c.type===0);
- // Keep individual access rules independent from category defaults.
- if(ch)overwrites=overwrites.filter(o=>o.type===0||o.id===bot)
-  .concat(ch.permission_overwrites.filter(o=>o.type===1&&o.id!==bot));
- const same=list=>JSON.stringify(list.map(o=>[o.id,o.type,o.allow,o.deny]).sort());
  if(!ch)ch=await rest.post(Routes.guildChannels(guild),{body:{name,type:0,parent_id:category,permission_overwrites:overwrites}});
- else if(same(ch.permission_overwrites)!==same(overwrites))
-  await rest.patch(Routes.channel(ch.id),{body:{permission_overwrites:overwrites}});
+ else await syncRoles(rest,ch.id,ch.permission_overwrites,overwrites,'Winterhold · calendário');
  const {rows:[saved]}=await db.query('SELECT mensagem FROM public.corvo_painel WHERE canal=$1',[ch.id]);
  let msg;
  if(saved){

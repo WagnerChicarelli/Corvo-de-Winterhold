@@ -20,11 +20,3 @@ CREATE TABLE IF NOT EXISTS corvo.registration_invites (
 ALTER TABLE corvo.registration_invites ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON corvo.registration_invites FROM PUBLIC, anon, authenticated;
 ALTER TABLE corvo.registration_config ADD COLUMN IF NOT EXISTS dm_since timestamptz DEFAULT now();
-
-CREATE TABLE IF NOT EXISTS corvo.pre_entry (
- guild_id text NOT NULL, user_id text NOT NULL, channel_id text NOT NULL,
- prior_allow text NOT NULL, prior_deny text NOT NULL,
- PRIMARY KEY(guild_id,user_id,channel_id)
-);
-ALTER TABLE corvo.pre_entry ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON corvo.pre_entry FROM PUBLIC, anon, authenticated;

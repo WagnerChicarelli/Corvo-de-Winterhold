@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261215.7` · **Hospedagem** Railway
+**Versão do Corvo** `20261215.8` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -16,7 +16,7 @@ Bot do Discord do **Colégio de Winterhold** para registro de personagens, gest�
 4. **Solicite admissão** em [📩・solicitações](https://discord.com/channels/1581867137860108483/1581897829939679342) com a ficha concluída. Clique em **Solicitar admissão** e acompanhe o pedido em **Consultar solicitação**. O Corvo responde no idioma salvo.
 5. **Escolha uma escola** quando tiver um cargo elegível. As opções são Destruição, Conjuração, Restauração, Ilusão e Alteração. A escolha substitui a escola anterior. Membros suspensos não podem usar o menu.
 
-O registro é obrigatório para membros humanos, exceto a Staff. O Corvo ignora bots e verifica o cadastro no Supabase, que é a fonte oficial das fichas. O apelido sozinho não comprova registro. O cargo **📋・Registro Pendente** identifica quem ainda precisa concluir a ficha. Enquanto a ficha estiver pendente, o membro só pode acessar **📢・avisos**, **📢・avisos-es** e **📜・registro-de-personagem**. O Corvo mantém os cargos acadêmicos e restaura o acesso correspondente ao concluir a ficha. O proprietário e os administradores ignoram restrições de canal do Discord.
+O registro é obrigatório para membros humanos, exceto a Staff. O Corvo ignora bots e verifica o cadastro no Supabase, que é a fonte oficial das fichas. O apelido sozinho não comprova registro. O cargo **📋・Registro Pendente** identifica quem ainda precisa concluir a ficha. A administração define manualmente quais canais esse cargo pode acessar. O Corvo atribui ou remove o cargo conforme o cadastro e preserva os cargos acadêmicos. Permissões de outros cargos podem ampliar o acesso. O proprietário e os administradores ignoram restrições de canal do Discord.
 
 A pré-entrada usa o painel do Corvo. O Onboarding nativo é configurado separadamente no Discord. Quando há um único cargo de idioma e nenhuma preferência salva, o Corvo sincroniza a escolha com o Supabase. O painel continua disponível para alterações.
 
@@ -131,7 +131,8 @@ Para preparar o esquema inicial e gravar a configuração do servidor, execute `
 | [index.js](index.js) | Cliente Discord, comandos de cargos e limpeza, menu de escolas e saúde HTTP. |
 | [exclusive-roles.js](exclusive-roles.js) | Compatibilidade acadêmica e restauração de cargos em `corvo_suspended_roles`. |
 | [admission.js](admission.js) e [admission.sql](admission.sql) | Histórico, ficha no momento do pedido e decisões em `public.corvo_admissoes`. O painel fica em `corvo.registration_config.admission_panel`. |
-| [pre-entry.js](pre-entry.js) e [registration.sql](registration.sql) | Permissões individuais anteriores em `corvo.pre_entry` para restaurar o acesso após o registro ou a isenção. |
+| [pre-entry.js](pre-entry.js) | Atribuição e remoção do cargo Registro Pendente, sem editar permissões de membros. |
+| [channel-roles.js](channel-roles.js) | Atualizações pontuais dos cargos gerenciados nos avisos e no calendário. As regras individuais existentes e as regras manuais do cargo Registro Pendente ficam fora da sincronização. |
 | [member-audit.js](member-audit.js) | Auditoria de entradas e saídas e atribuição de Visitante. |
 | [language.js](language.js) e [language.sql](language.sql) | Preferências em `public.corvo_idiomas`, IDs dos cargos e painel em `public.corvo_idiomas_config`. |
 | [i18n](i18n/index.js) | Catálogos [pt-BR](i18n/locales/pt-BR.json) e [es](i18n/locales/es.json). Chaves ausentes geram aviso e usam português como alternativa. |
@@ -165,7 +166,7 @@ Antes de cada push, atualize este README com as mudanças da entrega e confira a
 
 1. [Corvo CI](.github/workflows/ci.yml) executa os testes em Node.js 24 e PostgreSQL 16 em pull requests, envios para `main` e execuções manuais.
 2. A Railway publica a partir de `main`. Confira o commit e o estado do deploy no serviço Corvo-de-Winterhold em produção.
-3. Verifique nos logs a conexão com o Discord e o banco, o registro dos comandos e a conclusão da verificação de pré-entrada.
+3. Verifique nos logs a conexão com o Discord e o banco, o registro dos comandos e a reconciliação de cargos.
 
 O endpoint interno `/health` informa o estado do bot. HTTP 200 indica conexão com Discord, registro dos comandos principais e resposta do banco. HTTP 503 indica serviço degradado. Para validar a publicação, confira também `agenda`, `calendar`, `registration`, `languages` e `announcements`. Todos devem estar ativos. O campo `build` identifica a versão do código e `commit` mostra os sete primeiros caracteres da revisão em execução.
 

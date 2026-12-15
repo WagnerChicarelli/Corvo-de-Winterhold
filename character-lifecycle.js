@@ -111,7 +111,7 @@ async function drain(db,guild,u){
     if(m&&m.joinedTimestamp===+state.joined_at&&!await reg().get(db,...args)){
      if(m.nickname)await m.setNickname(null,'Winterhold · PD');
      const cfg=(await db.query('SELECT role_id FROM corvo.registration_config WHERE guild_id=$1',[guild.id])).rows[0];
-     await reg().mark(m,cfg.role_id,!m.roles.cache.has(STAFF),db);
+     await reg().mark(m,cfg.role_id,!m.roles.cache.has(STAFF));
     }
    }
    await require('./permanent-death').publish(db,guild,job);
