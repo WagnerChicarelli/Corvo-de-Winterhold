@@ -7,11 +7,13 @@ function actor(id){
  return {id:'actor',user:{bot:false},roles:{cache:new Set([id])},permissions:{has:()=>true}};
 }
 for(const [name,id] of Object.entries({Arquimago:roles.ARCH,Conselheiro:roles.COUNCIL,Professor:roles.PROFESSOR,Administrador:'admin',Estudante:roles.STUDENT})){
- test('PD e aviso recusam '+name+' sem Staff',async()=>{
+ test('PD recusa e aviso valida '+name+' sem Staff',async()=>{
   const m=actor(id);
   assert.ok(!actions.authorized(m));
   const guild={members:{fetch:async()=>({...m,joinedTimestamp:10})}};
-  assert.equal(await news.publish(null,guild,{},{}),'staff.denied');
+  const allowed=[roles.ARCH,roles.COUNCIL].includes(id);
+  assert.equal(news.canPublish(m),allowed);
+  assert.equal(await news.publish(null,guild,{expires:0},{}),allowed?'staff.stale':'aviso.denied');
   assert.equal(await pd.execute(null,guild,{actor:m.id,target:m.id,joined:10}),'staff.denied');
  });
 }
@@ -45,7 +47,7 @@ test('formulários, prévia, identificação, idioma e limites Discord',()=>{
   const form=news.form('id').toJSON();
   assert.equal(form.components.length,4);
   assert.ok(form.components.every(c=>c.label.length<=45&&c.component.required));
-  assert.equal(news.definition().default_member_permissions,'0');
+  assert.equal(news.definition().default_member_permissions,null);
   assert.equal(pd.definition().default_member_permissions,'0');
   assert.ok(pd.definition().options.every(o=>o.required));
   const view=pd.preview({data:{nome:'Luna',raca:'Nord'}},{target:'m',reason:'Morte em RP'});
@@ -57,26 +59,56 @@ test('formulários, prévia, identificação, idioma e limites Discord',()=>{
   assert.match(pair[0].description,/PPP/);assert.match(pair[1].description,/EEE/);
  });
 });
-test('criação idempotente, reaproveitamento e leitura por idioma',async()=>{
+test('criação idempotente, reaproveitamento e leitura pública',async()=>{
  const all=new Collection();
  const parentId='1581897814814887997';
  all.set(parentId,{type:4});
- const ch=(id,name)=>({id,name,parentId,type:0,permissionOverwrites:{cache:new Map(),set:async()=>{}}});
+ const ch=(id,name)=>({id,name,parentId,type:0,setTopic:async()=>{},permissionOverwrites:{cache:new Map(),set:async()=>{}}});
  all.set('existing',ch('existing','📢・avisos'));
  let creates=0;
  const guild={id:'g',client:{user:{id:'bot'}},channels:{fetch:async()=>all,create:async opts=>{
   const c=ch('new',opts.name);all.set(c.id,c);creates++;return c;
  }}};
- const langs={pt:'pt',es:'es'};
- const ids=await news.ensureChannels(guild,langs);
+ const ids=await news.ensureChannels(guild);
  assert.equal(ids.pt,'existing');
- assert.deepEqual(await news.ensureChannels(guild,langs,ids),ids);assert.equal(creates,1);
- for(const [own,other] of [['pt','es'],['es','pt']]){
-  const perms=news.permissions(guild,own,other),rule=id=>perms.find(p=>p.id===id);
-  for(const id of ['g',other])assert.ok(rule(id).deny.includes(P.ViewChannel));
-  for(const id of ['bot',roles.STAFF])assert.ok(rule(id).allow.includes(P.SendMessages));
-  assert.ok(rule(own).allow.includes(P.ViewChannel)&&rule(own).allow.includes(P.ReadMessageHistory));
-  for(const p of [P.SendMessages,P.AddReactions,P.CreatePublicThreads,P.CreatePrivateThreads,P.SendMessagesInThreads])
-   assert.ok(rule(own).deny.includes(p));
- }
+ assert.deepEqual(await news.ensureChannels(guild,ids),ids);assert.equal(creates,1);
+ const perms=news.permissions(guild),rule=id=>perms.find(p=>p.id===id);
+ assert.equal(perms.length,5);
+ for(const id of ['bot',roles.STAFF,roles.ARCH,roles.COUNCIL])assert.ok(rule(id).allow.includes(P.SendMessages));
+ assert.ok(rule('g').allow.includes(P.ViewChannel)&&rule('g').allow.includes(P.ReadMessageHistory));
+ for(const p of [P.SendMessages,P.AddReactions,P.CreatePublicThreads,P.CreatePrivateThreads,P.SendMessagesInThreads])
+  assert.ok(rule('g').deny.includes(p));
+});
+for(const key of ['pt','es'])test('boas-vindas '+key+' persistem, recuperam e atualizam sem duplicar',async()=>{
+ let id,edits=0,pins=0,sends=0;
+ const messages=new Collection();
+ const ch={id:'c',guild:{id:'g'},client:{user:{id:'bot'}},messages:{fetch:async o=>{
+  if(!o.message)return messages;
+  if(!messages.has(o.message))throw {code:10008};
+  return messages.get(o.message);
+ }},send:async p=>{
+  const m={author:{id:'bot'},id:String(++sends),embeds:[p.embeds[0].toJSON()],
+   pin:async()=>{pins++;m.pinned=true;},edit:async()=>{edits++;}};
+  messages.set(m.id,m);return m;
+ }};
+ const sync=()=>news.syncWelcome({query:async(sql,args)=>{assert.ok(sql.includes('welcome_'+key));id=args[1];}},ch,key,id);
+ await sync();await sync();
+ const m=messages.get(id),e=m.embeds[0];
+ assert.ok(e.description.includes('<#1581897827653787789>')&&e.description.length<=4096);
+ assert.ok(e.footer.text.includes(key==='pt'?'Português (Brasil)':'Español'));
+ assert.equal(news.embed({titlePT:'a',titleES:'b',bodyPT:'c',bodyES:'d'},key).footer.text,e.footer.text);
+ id=null;await sync();assert.equal(id,m.id);
+ assert.deepEqual([sends,edits,pins],[1,0,1]);
+ m.pinned=false;e.description='old';await sync();
+ assert.deepEqual([sends,edits,pins],[1,1,2]);
+ messages.clear();await sync();assert.equal(id,'2');
+});
+for(const role of [roles.STAFF,roles.ARCH,roles.COUNCIL])test('publicação e revalidação '+role,async()=>{
+ let m=actor(role),saved=false;
+ const guild={members:{fetch:async()=>m}};
+ const db={query:async sql=>{if(sql.startsWith('INSERT'))saved=true;return {rows:[{mensagem_pt:'a',mensagem_es:'b'}]};}};
+ const req={actor:m.id,expires:Date.now()+30000};
+ assert.equal(await news.publish(db,guild,req,{}),'aviso.success');assert.ok(saved);
+ m=actor(roles.PROFESSOR);saved=false;
+ assert.equal(await news.publish(db,guild,req,{}),'aviso.denied');assert.ok(!saved);
 });

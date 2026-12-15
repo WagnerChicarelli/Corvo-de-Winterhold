@@ -213,7 +213,7 @@
   "pd.success": "Muerte permanente registrada correctamente. Nuevo registro habilitado.",
   "pd.pending": "PD registrado. Quedan pasos pendientes en Discord. El Cuervo volverá a intentarlo automáticamente.",
   "pd.wait": "Registro en proceso de actualización. Espera e inténtalo de nuevo.",
-  "aviso.description": "Preparar un aviso oficial en dos idiomas (Staff)",
+  "aviso.description": "Preparar un aviso bilingüe (Staff, Archimago o Consejero)",
   "aviso.form": "Preparar aviso oficial",
   "aviso.titlePT": "Título en portugués",
   "aviso.titleES": "Título en español",
@@ -223,7 +223,11 @@
   "aviso.confirm": "Publicar",
   "aviso.title": "📢 AVISO OFICIAL",
   "aviso.invalid": "Completa los cuatro campos.",
-  "aviso.footer": "Administración del Colegio de Hibernalia",
+  "aviso.footer": "🌐 Español • Administración del Colegio de Hibernalia",
   "aviso.success": "Las dos versiones se han publicado.",
-  "aviso.pending": "Publicación guardada. El Cuervo volverá a intentar las versiones pendientes."
+  "aviso.pending": "Publicación guardada. El Cuervo volverá a intentar las versiones pendientes.",
+  "aviso.denied": "Solo el Staff, el Archimago y los Consejeros pueden publicar avisos.",
+  "aviso.topic": "🌐 Español — Avisos oficiales del Colegio de Hibernalia.",
+  "welcome.title": "📜 BIENVENIDOS AL COLEGIO DE HIBERNALIA",
+  "welcome.body": "¡Sean todos bienvenidos al espacio oficial del Colegio de Hibernalia!\n\nEste servidor está destinado a la interacción entre jugadores, la organización de actividades académicas, la planificación de clases y el desarrollo del Roleplay.\n\n**📋・REGISTRO OBLIGATORIO**\n\nTodos los miembros, a excepción del Staff, deberán realizar el registro de su personaje.\n\n**Sigue los pasos a continuación:**\n\n**1.** Accede al canal {channel}.\n\n**2.** Selecciona tu idioma de preferencia: Português (Brasil) o Español.\n\n**3.** Haz clic en el botón de registro de personaje.\n\n**4.** Completa la información solicitada:\n\n- Nombre del personaje;\n- Raza;\n- Ciudadanía;\n- Facción/Clan/Corte;\n- Edad;\n- Profesión.\n\n**5.** Finaliza el registro y espera la confirmación del Cuervo de Hibernalia.\n\nUna vez completado el registro, tu apodo se actualizará automáticamente al siguiente formato:\n\n`Nombre del personaje | Raza`\n\nSi ya eres miembro del Colegio, pero todavía no has registrado a tu personaje, deberás completar este procedimiento.\n\n**📖・NORMAS DE CONVIVENCIA**\n\n- Mantén el respeto hacia todos los miembros, independientemente de sus cargos o posiciones.\n- Utiliza los canales de acuerdo con sus respectivas finalidades.\n- Evita provocaciones, insultos y discusiones innecesarias.\n- Respeta las diferencias culturales y lingüísticas entre los jugadores.\n- No confundas los conflictos entre personajes (IC) con los conflictos entre jugadores (OOC).\n- Colabora para mantener un ambiente agradable, organizado y acogedor.\n\nEste espacio ha sido creado para fomentar la interacción entre jugadores, el aprendizaje y el desarrollo colectivo del Roleplay.\n\n**🏛️・ORIENTACIÓN ACADÉMICA**\n\nEn caso de dudas relacionadas con el Colegio, las clases, las escuelas de magia, los rangos o las actividades académicas, acude a:\n\n- Profesores;\n- Consejeros;\n- Archimago.\n\nEstos miembros son responsables de la orientación y organización académica del Colegio.\n\n**🛡️・APOYO DEL STAFF**\n\nEl Staff está a disposición de los alumnos y demás miembros para brindar apoyo siempre que sea necesario.\n\nSi tienes algún problema, conflicto entre jugadores, dificultad técnica o situación relacionada con las normas del servidor, no dudes en acudir a nuestro equipo.\n\nNuestro objetivo es proporcionar una experiencia respetuosa, organizada y agradable para todos.\n\n━━━━━━━━━━━━━━━━━━━━━━\n\n**¡Les deseamos a todos una excelente aventura en el Colegio de Hibernalia!**\n\n*Que los Divinos guíen nuestros caminos.* [🐉](https://discord.com/assets/af77fa2433d8b0a6.svg)"
 }

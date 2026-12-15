@@ -33,12 +33,12 @@ function buttons(req){
 async function result(i,key){
  return i.editReply({content:t(key),embeds:[],components:[],allowedMentions:quiet});
 }
-async function guard(i){
+async function guard(i,check=authorized,denied='staff.denied'){
  const m=await i.guild.members.fetch({user:i.user.id,force:true});
- if(authorized(m))return true;
+ if(check(m))return true;
  revoke(i.user.id);
- if(i.deferred)await result(i,'staff.denied');
- else await i.reply({...privateReply,content:t('staff.denied')});
+ if(i.deferred)await result(i,denied);
+ else await i.reply({...privateReply,content:t(denied)});
  return false;
 }
 async function once(channel,embed,tag){

@@ -9,3 +9,7 @@ CREATE TABLE IF NOT EXISTS public.corvo_comunicados (
 ALTER TABLE public.corvo_canais_avisos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.corvo_comunicados ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.corvo_canais_avisos,public.corvo_comunicados FROM PUBLIC,anon,authenticated;
+
+ALTER TABLE public.corvo_canais_avisos
+ ADD COLUMN IF NOT EXISTS welcome_pt text,
+ ADD COLUMN IF NOT EXISTS welcome_es text;

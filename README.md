@@ -39,16 +39,17 @@ O Corvo compara a entrada atual com o vínculo salvo. Quando alguém falta na li
 | `/cargo adicionar membro cargo` | Equipe autorizada | Atribui o cargo escolhido. |
 | `/cargo remover membro cargo` | Equipe autorizada | Retira o cargo escolhido. |
 | `/pd jogador motivo` | Staff | Exibe uma confirmação privada para encerrar a identidade atual. |
-| `/aviso` | Staff | Abre o formulário e a prévia de um comunicado em dois idiomas. |
+| `/aviso` | Staff, Arquimago ou Conselheiro | Abre o formulário e a prévia de um comunicado em dois idiomas. |
 | `/clear horas` | Staff | Apaga mensagens das últimas 1 a 336 horas no canal atual. Confira o período antes de confirmar. |
 
 ### Morte permanente e avisos
 
-Apenas o cargo Staff (`1581897774822068396`) autoriza `/pd` e `/aviso`. O Corvo verifica o cargo ao iniciar e ao confirmar. Apenas o autor pode confirmar ou cancelar. A confirmação expira em três minutos e deixa de valer se o bot reiniciar.
+Apenas o cargo Staff (`1581897774822068396`) autoriza `/pd`. Staff, Arquimago e Conselheiro podem usar `/aviso`. O Corvo verifica o cargo ao iniciar e ao confirmar. Apenas o autor pode confirmar ou cancelar. A confirmação expira em três minutos e deixa de valer se o bot reiniciar.
 
 - **PD** — selecione o jogador, informe o motivo e confira nome, raça e conta antes de confirmar. A operação é irreversível. Encerra a ficha atual, remove as cópias administrativas, limpa o apelido e libera outro registro. O idioma, as escolas e os cargos acadêmicos permanecem. A pendência volta para quem não é Staff. A auditoria bilíngue fica no arquivo do Conselho.
 - **Avisos** — escreva título e mensagem em português e em espanhol. Confira as duas versões na prévia. O Corvo publica cada texto no canal correspondente, sem tradução automática. Se uma entrega falhar, aguarde a nova tentativa automática antes de abrir outra publicação.
-- **Acesso** — a seleção de idioma dá acesso de leitura a `📢・avisos` ou `📢・avisos-es`. Sem idioma, o membro comum não vê nenhum deles. Staff e Corvo podem publicar nos dois. Administradores ignoram as restrições de canal do Discord, mas continuam sujeitos à validação do cargo Staff nos comandos.
+- **Acesso** — todos podem ler os dois canais de avisos. Staff, Arquimago, Conselheiro e Corvo podem publicar. Administradores ignoram as restrições de canal, mas os comandos exigem os cargos indicados.
+- **Boas-vindas** — o Corvo fixa um painel por idioma e salva os IDs em `public.corvo_canais_avisos`. Na inicialização, atualiza os textos alterados e recria mensagens ausentes.
 
 ### Alterar cargos
 
