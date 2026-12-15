@@ -83,6 +83,9 @@ function resolve(before,after){
  if(newArch&&after.has(COUNCIL))removed.add(COUNCIL);
  return [...removed];
 }
+// Registration is independent of grades, base roles and suspension snapshots.
+const control=role=>role?.name==='📋・Registro Pendente';
+const academicIds=m=>new Set([...m.roles.cache.values()].filter(r=>!control(r)).map(r=>r.id));
 function install(client,guildId,pool){
  const seniorRoles=[STUDENT,PROFESSOR,ARCH,COUNCIL,institutional[1]];
  const ready=pool?pool.query(`CREATE TABLE IF NOT EXISTS corvo_suspended_roles (guild_id text NOT NULL,user_id text NOT NULL,role_ids jsonb NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(guild_id,user_id))`):Promise.reject(new Error("Database unavailable for suspension snapshots"));
@@ -100,7 +103,7 @@ function install(client,guildId,pool){
   }catch(e){console.error('Student cache warmup failed:',e.code||e.name);}
  });
  async function logRoleChanges(oldMember,newMember){
-  const before=oldMember.roles.cache,after=newMember.roles.cache;
+  const before=academicIds(oldMember),after=academicIds(newMember);
   const removed=[...before.keys()].filter(id=>id!==newMember.guild.id&&!after.has(id));
   const added=[...after.keys()].filter(id=>id!==newMember.guild.id&&!before.has(id));
   if(!removed.length&&!added.length)return;
@@ -117,7 +120,8 @@ function install(client,guildId,pool){
  }
  client.on('guildMemberUpdate',(old,m)=>{
   if(m.guild.id!==guildId||m.user.bot)return;
-  const before=new Set(old.roles.cache.keys()),after=new Set(m.roles.cache.keys());
+  const before=academicIds(old),after=academicIds(m);
+  if(before.size===after.size&&[...before].every(id=>after.has(id)))return;
   logRoleChanges(old,m).catch(()=>{});
   const gainedStaff=!before.has(STAFF)&&after.has(STAFF),lostStaff=before.has(STAFF)&&!after.has(STAFF);
   const suspensionAdded=!before.has(SUSPENDED)&&after.has(SUSPENDED);
@@ -141,19 +145,19 @@ function install(client,guildId,pool){
     const saved=await pool.query('SELECT role_ids FROM corvo_suspended_roles WHERE guild_id=$1 AND user_id=$2',[guildId,key]);
     if(saved.rowCount){
      const ids=saved.rows[0].role_ids.filter(id=>id!==guildId&&id!==SUSPENDED);
-     const valid=ids.filter(id=>fresh.guild.roles.cache.has(id));
+     const valid=ids.filter(id=>fresh.guild.roles.cache.has(id)&&!control(fresh.guild.roles.cache.get(id)));
      if(valid.length)await fresh.roles.add(valid,'Corvo: restore roles after suspension');
      await pool.query('DELETE FROM corvo_suspended_roles WHERE guild_id=$1 AND user_id=$2',[guildId,key]);
      console.log('Restored '+valid.length+' roles after suspension for '+key);
     }else console.warn('No saved role snapshot for unsuspended member '+key);
    }
    let remove=[];
-   if(fresh.roles.cache.has(SUSPENDED))remove=fresh.roles.cache.filter(role=>role.id!==fresh.guild.id&&role.id!==SUSPENDED).map(role=>role.id);
+   if(fresh.roles.cache.has(SUSPENDED))remove=fresh.roles.cache.filter(role=>!control(role)&&role.id!==fresh.guild.id&&role.id!==SUSPENDED).map(role=>role.id);
    else if(hasStaff)remove=exclusive.filter(id=>fresh.roles.cache.has(id));
-   else remove=resolve(before,new Set(fresh.roles.cache.keys()));
+   else remove=resolve(before,academicIds(fresh));
    const exclusiveAnchor=fresh.roles.cache.has(SUSPENDED)?SUSPENDED:fresh.roles.cache.has(LISTENER)?LISTENER:fresh.roles.cache.has(VISITOR)?VISITOR:null;
    remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&id!==STAFF&&id!==SUSPENDED);
-   const currentIds=new Set(fresh.roles.cache.keys());
+   const currentIds=academicIds(fresh);
    const add=getDemotionAdds(before,currentIds);
    // No hierarchy after a demotion => Listener; truly role-less => Visitor; Visitor-only stays Visitor.
    if(!hasStaff&&!currentIds.has(SUSPENDED))add.push(...getBaseRoleAdds(before,currentIds,remove,add,guildId));
@@ -177,6 +181,7 @@ function install(client,guildId,pool){
    for(const id of remove)desired.delete(id);
    if(!desired.has(SUSPENDED))for(const id of add)desired.add(id);
    if(needsNovice(desired))desired.add(NOVICE);
+   for(const role of fresh.roles.cache.values())if(control(role))desired.add(role.id);
    desired.delete(guildId);
    const actual=[...fresh.roles.cache.keys()].filter(id=>id!==guildId).sort();
    const target=[...desired].sort();
@@ -188,7 +193,7 @@ function install(client,guildId,pool){
   queues.set(key,task);task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
  });
 }
-module.exports={recoverStudent,needsNovice,institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,getBaseRoleAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
+module.exports={academicIds,recoverStudent,needsNovice,institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,getBaseRoleAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
 
 
 

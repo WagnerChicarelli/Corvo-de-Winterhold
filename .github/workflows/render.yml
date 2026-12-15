@@ -25,7 +25,7 @@ jobs:
         run: |
           for attempt in {1..30}; do
             if curl -fsS --max-time 15 https://corvo-de-winterhold.onrender.com/health |
-              jq -e --arg sha "${EXPECTED:0:7}" 'select(.status=="ok" and .discord and .database and .agenda and .calendar and .commit==$sha)' ; then
+              jq -e --arg sha "${EXPECTED:0:7}" 'select(.status=="ok" and .discord and .database and .agenda and .calendar and .registration and .commit==$sha)' ; then
               exit 0
             fi
             sleep 15
