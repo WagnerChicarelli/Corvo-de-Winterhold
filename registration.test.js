@@ -7,7 +7,7 @@ function member(id,ids=[],bot=false){
  return {id,user:{bot},roles:{cache,add:async id=>cache.set(id,{id}),remove:async id=>cache.delete(id)}};
 }
 test('formulário, validação e tamanho do apelido',()=>{
- for(const step of [1,2])assert.equal(r.modal(step).components.length,3);
+ for(const step of [1,2])assert.equal(r.modal(step).toJSON().components.length,3);
  assert.deepEqual(r.validate(data,2),data);
  for(const id of Object.keys(data))assert.throws(()=>r.validate({...data,[id]:'  '},2));
  for(const nome of ['a|b','@everyone','a'.repeat(26)])assert.throws(()=>r.validate({...data,nome},2));
@@ -45,7 +45,7 @@ test('persistência e recuperação sem duplicar registro, apelido ou publicaç�
   const schema='test_registry_'+process.pid;
   const db={query:(sql,args)=>conn.query(sql.replace(/\bcorvo\b/g,schema),args)};
   await r.migrate(db);await r.migrate(db);
-  await exerciseDM(db);
+  await testInvite(db);
   const save=(values,step)=>r.save(db,'guild','user',values,step);
   const get=()=>r.get(db,'guild','user');
   await save(data,1);assert.equal((await get()).stage,'draft');
@@ -76,35 +76,29 @@ test('persistência e recuperação sem duplicar registro, apelido ou publicaç�
  }finally{await conn.query('ROLLBACK');conn.release();await pool.end();}
 });
 
-async function exerciseDM(db){
- const dm=require('./registration-dm');
- const m=member('testDM');
- m.guild={id:'guild'};m.joinedTimestamp=1000;
+test('painel, seis campos e consulta individual',()=>{
+ const buttons=r.panel().components[0].toJSON().components;
+ assert.deepEqual(buttons.map(c=>c.custom_id),['reg:start','reg:mine']);
+ const controls=[1,2].flatMap(step=>r.modal(step,data).toJSON().components.map(x=>x.component));
+ assert.deepEqual(controls.map(x=>x.custom_id),Object.keys(data));
+ assert.ok(controls.every(x=>x.required&&x.value===data[x.custom_id]));
+ assert.equal(r.mine({stage:'done',data}).components.length,0);
+ assert.equal(r.mine({stage:'draft',data}).components[0].components[0].custom_id,'reg:next');
+});
+async function testInvite(db){
+ const {welcome}=require('./registration-dm');
+ const m=member('new');
  const sent=[];
- m.send=async o=>sent.push(o.content);
- const options={fields:r.fields,validate:r.validateFields,Invalid:r.Invalid,save:r.save,pending:r.pending,
-  withUser:async(id,fn)=>fn(db,m,await r.get(db,'guild',m.id)),
-  finish:async(db,m,cfg,record)=>{assert.deepEqual(record.data,data);record.stage='done';},
-  config:()=>({}),log:e=>{throw e;}};
- let bot=dm.create(options);
- m.user.bot=true;await bot.run(m.id,'join');m.user.bot=false;
- m.roles.cache.set(a.STAFF,{});await bot.run(m.id,'join');m.roles.cache.clear();
+ m.guild={id:'123'};m.joinedTimestamp=1000;m.send=async body=>sent.push(body);
+ const run=record=>welcome(db,m,record,{panel:'789'},'456',r.pending);
+ await run({stage:'done'});
+ m.user.bot=true;await run();m.user.bot=false;
+ m.roles.cache.set(a.STAFF,{});await run();m.roles.cache.clear();
  assert.equal(sent.length,0);
- await bot.run(m.id,'join');await bot.run(m.id,'join');
- assert.equal(sent.length,1);assert.match(sent[0],/1\/6/);
- let seq=0;
- const reply=content=>bot.receive({content,id:String(++seq),author:{id:m.id},channel:{type:1}});
- await reply(data.nome);await reply(data.raca);await reply('zero');
- assert.match(sent.at(-1),/3\/6/);
- bot=dm.create(options);
- await reply('registro');assert.match(sent.at(-1),/3\/6/);
- await reply(data.idade);await reply(data.cidadania);await reply(data.faccao);await reply('Outra');
- await reply('voltar');await reply(data.profissao);assert.match(sent.at(-1),/confirmar/);
- assert.ok(!await r.get(db,'guild',m.id));
- await reply('confirmar');assert.match(sent.at(-1),/concluído/);
- assert.deepEqual((await r.get(db,'guild',m.id)).data,data);
- m.id='blocked';let count=0;
- m.send=async()=>{count++;throw Object.assign(Error('blocked'),{code:50007})};
- await assert.rejects(bot.run(m.id,'join'),{code:50007});
- await bot.run(m.id,'join');assert.equal(count,1);
+ await run();await run();
+ assert.equal(sent.length,1);
+ assert.equal(sent[0].components[0].toJSON().components[0].url,'https://discord.com/channels/123/456/789');
+ m.joinedTimestamp=2000;
+ m.send=async()=>{sent.push('blocked');throw Object.assign(Error(),{code:50007})};
+ await run();await run();assert.equal(sent.length,2);
 }

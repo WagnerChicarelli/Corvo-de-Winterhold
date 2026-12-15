@@ -93,15 +93,30 @@ const fields=[
  ['cidadania','Cidadania',90],['faccao','Facção / Clã / Corte',100],['profissao','Profissão',100]
 ];
 const nickname=data=>data.nome+' | '+data.raca;
+const {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,LabelBuilder,TextInputBuilder,TextInputStyle}=require('discord.js');
 function panel(){
+ const action=(id,label,style)=>new ButtonBuilder().setCustomId('reg:'+id).setLabel(label).setStyle(style);
  return {allowedMentions:quiet,embeds:[{title:'📜 Registro de personagem',color:0x5865f2,
- description:'Antes de entrar no Colégio, registre seu personagem. O cadastro é obrigatório para todos, exceto a Staff. Quem já faz parte do Colégio mantém seus cargos.\n\n**1 · Identidade** — nome, raça e idade.\n**2 · Vínculos** — cidadania, facção/clã/corte e profissão. Todos os campos são obrigatórios.\n\nUse apenas dados fictícios. Seu apelido ficará visível como **Nome | Raça**. A Staff, o Conselho e o Arquimago poderão ler a ficha. Escolha uma opção abaixo. Por DM, responda em texto ou escreva **registro** ao Corvo para continuar.'}],
- components:row(button('dm','Responder por DM'),button('start','Usar formulário'))};
+ description:'Clique em **Registrar personagem** e preencha duas etapas privadas. Para continuar de onde parou ou consultar seu cadastro, use **Minha ficha**.\n\n**1 · Identidade** — nome, raça e idade.\n**2 · Vínculos** — cidadania, facção/clã/corte e profissão.\n\nUse dados fictícios. Ao enviar a segunda etapa, seu apelido será **Nome | Raça** e a ficha ficará disponível para a Staff, o Conselho e o Arquimago.',
+ footer:{text:'Colégio de Winterhold • Obrigatório para membros humanos, opcional para a Staff'}}],
+ components:[new ActionRowBuilder().addComponents(action('start','➕ Registrar personagem',ButtonStyle.Primary),action('mine','📋 Minha ficha',ButtonStyle.Secondary))]};
 }
 function modal(step,data={}){
- return {title:step===1?'1 de 2 · Identidade':'2 de 2 · Vínculos',custom_id:'reg:save:'+step,
- components:fields.slice((step-1)*3,step*3).map(([id,label,max])=>({type:18,label,component:{
-  type:4,style:max>100?2:1,custom_id:id,required:true,min_length:id==='idade'?1:2,max_length:max,value:data[id]||''}}))};
+ const examples=['Elara','Nord','25','Whiterun','Nome do grupo ou Nenhuma','Alquimista'];
+ return new ModalBuilder().setTitle(step===1?'1 de 2 · Identidade':'2 de 2 · Vínculos').setCustomId('reg:save:'+step)
+  .addLabelComponents(...fields.slice((step-1)*3,step*3).map(([id,label,max],j)=>{
+   const input=new TextInputBuilder().setCustomId(id).setStyle(TextInputStyle.Short)
+    .setPlaceholder(examples[(step-1)*3+j]).setRequired(true).setMinLength(id==='idade'?1:2).setMaxLength(max);
+   if(data[id])input.setValue(data[id]);
+   return new LabelBuilder().setLabel(label).setTextInputComponent(input);
+  }));
+}
+function mine(record){
+ if(!record)return {content:'Você ainda não começou. Clique em Registrar personagem.',components:row(button('begin','Registrar personagem'))};
+ const draft=record.stage==='draft',done=record.stage==='done';
+ return {embeds:[{title:done?'📜 Minha ficha':draft?'Identidade salva · 1 de 2':'Ficha salva · Finalização pendente',color:0x5865f2,
+  fields:fields.filter(([key])=>record.data[key]).map(([id,name])=>({name,value:escapeMarkdown(record.data[id])}))}],
+  components:draft?row(button('next','Continuar cadastro'),button('edit','Corrigir identidade')):done?[]:row(button('retry','Tentar finalizar'))};
 }
 class Invalid extends Error{}
 function validate(data,step){return validateFields(data,step*3);}
@@ -137,7 +152,7 @@ async function setup(guild,pool){
   const council=await archiveChannel(guild,channels,cfg?.council_id,true);
   let msg;
   if(cfg?.panel_id)try{msg=await entry.messages.fetch({message:cfg.panel_id,force:true});}catch(e){if(e.code!==10008)throw e;}
-  if(!msg)msg=await findMessage(entry,m=>m.components[0]?.components[0]?.customId==='reg:start');
+  if(!msg)msg=await findMessage(entry,m=>m.components[0]?.components.some(c=>c.customId==='reg:start'));
   if(!msg)msg=await entry.send({...panel(),flags:MessageFlags.SuppressNotifications});
   else if(msg.embeds[0]?.description!==panel().embeds[0].description)await msg.edit(panel());
   if(!msg.pinned)await msg.pin('Pré-entrada do Colégio').catch(e=>console.error('Registro: fixação',e.code));
@@ -195,9 +210,7 @@ function install(client,g,pool){
   const record=await get(db,g,u);
   return fn(db,member,record);
  });
- const dm=require('./registration-dm').create({fields,validate:validateFields,Invalid,save,finish,pending,withUser,config:()=>cfg,log});
- client.on('messageCreate',dm.receive);
- const welcome=m=>dm.run(m.id,'join').catch(e=>{if(e.code!==50007)log(e);});
+ const welcome=m=>withUser(m.id,(db,member,record)=>require('./registration-dm').welcome(db,member,record,cfg,ENTRY,pending)).catch(log);
  async function sync(m){
   if(!cfg||m.guild.id!==g||m.user.bot)return;
   await withUser(m.id,async(db,fresh,record)=>{
@@ -219,7 +232,7 @@ function install(client,g,pool){
     await guild().commands.create(command.toJSON());
    }
    const {members,records}=await roster(guild(),pool);
-   const sessions=await pool.query('SELECT user_id,joined_at FROM corvo.registration_dm WHERE guild_id=$1',[g]);
+   const sessions=await pool.query('SELECT user_id,joined_at FROM corvo.registration_invites WHERE guild_id=$1',[g]);
    const greeted=new Map(sessions.rows.map(x=>[x.user_id,Number(x.joined_at)]));
    for(const m of members){
     const record=records.get(m.id);
@@ -253,14 +266,10 @@ function install(client,g,pool){
    return i.editReply(report(await roster(guild(),pool),Number(part)));
   }
   if(i.channelId!==ENTRY||i.user.bot)return;
-  if(i.isButton()&&['start','dm'].includes(action)&&i.message.id!==cfg.panel)return;
-  if(i.isButton()&&action==='dm'){
+  if(i.isButton()&&['start','mine'].includes(action)&&i.message.id!==cfg.panel)return;
+  if(i.isButton()&&action==='mine'){
    await i.deferReply(privateReply);
-   try{await dm.run(i.user.id,'manual');return i.editReply('Confira a conversa privada com o Corvo.');}
-   catch(e){
-    if(e.code!==50007)throw e;
-    return i.editReply('Não consegui enviar uma DM. Use o botão “Usar formulário” ou permita mensagens privadas do servidor.');
-   }
+   return i.editReply({...mine(await get(pool,g,i.user.id)),allowedMentions:quiet});
   }
   if(i.isButton()&&action!=='retry'){
    const record=await get(pool,g,i.user.id);
@@ -302,4 +311,4 @@ function install(client,g,pool){
  });
  return ()=>ready;
 }
-module.exports={fields,validateFields,Invalid,install,validate,report,pending,modal,save,get,finish,migrate,mark,roster,command,setup,locked};
+module.exports={fields,panel,mine,install,validate,report,pending,modal,save,get,finish,migrate,mark,roster,command,setup,locked};
