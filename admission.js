@@ -2,7 +2,7 @@
 const {EmbedBuilder,PermissionFlagsBits:P,ModalBuilder,LabelBuilder,TextInputBuilder,TextInputStyle,escapeMarkdown}=require('discord.js');
 const {createHash}=require('node:crypto');
 const reg=require('./registration'),life=require('./character-lifecycle'),roles=require('./exclusive-roles');
-const {t}=require('./i18n'),language=require('./language'),actions=require('./staff-actions');
+const {t}=require('./i18n'),actions=require('./staff-actions');
 const REQUEST='1581897829939679342',ADMIN='1581897831373865063';
 const {quiet,privateReply}=actions;
 const msg=(key,locale)=>t('admission.'+key,{},locale);
@@ -14,7 +14,7 @@ const log=e=>console.error('Admission',e.code||e.name);
 function panel(){
  const langs=['pt-BR','es'];
  return {embeds:langs.map(l=>new EmbedBuilder().setColor(0x5865F2).setTitle(msg('title',l)).setDescription(msg('body',l))),
-  components:row(langs.map(l=>button('request:'+l,msg('button',l),1))),allowedMentions:quiet};
+  components:langs.flatMap(l=>row([button('request:'+l,msg('button',l),1),button('consult:'+l,msg('consult',l),2)])),allowedMentions:quiet};
 }
 async function fetchMessage(channel,id){
  if(!id)return;
@@ -31,7 +31,10 @@ async function ensurePanel(db,guild){
  if(!m)m=await reg.findMessage(ch,isPanel);
  const body=panel();
  if(!m)m=await ch.send({...body,...nonce('panel'+REQUEST)});
- else if(body.embeds.some((e,i)=>e.data.description!==m.embeds[i]?.description||e.data.title!==m.embeds[i]?.title))
+ else if(m.components.length!==body.components.length||body.components.some((r,j)=>r.components.some((b,k)=>{
+  const current=m.components[j]?.components[k];
+  return current?.customId!==b.custom_id||current.label!==b.label;
+ }))||body.embeds.some((e,i)=>e.data.description!==m.embeds[i]?.description||e.data.title!==m.embeds[i]?.title))
   await m.edit(body);
  if(cfg.admission_panel!==m.id)await db.query('UPDATE corvo.registration_config SET admission_panel=$2 WHERE guild_id=$1',[guild.id,m.id]);
  if(!m.pinned)await m.pin('Corvo · Admissão');
@@ -65,9 +68,17 @@ function card(a,ping=false){
  return {content:ping?'@here':'',allowedMentions:ping?{parse:['everyone']}:quiet,embeds:[embed],
   components:row([button('listener:'+a.id,'Aprovar Ouvinte',1,done),button('student:'+a.id,'Aprovar Aluno',3,done),button('reject:'+a.id,'Recusar',4,done)])};
 }
-function notification(a,locale){
- const content=t('admission.'+a.status,{jogador:'<@'+a.user_id+'>'},locale);
- return {content:content+'\n-# Ref. '+a.id,allowedMentions:{parse:[],users:[a.user_id]},...nonce('result'+a.id)};
+function resultText(status){
+ if(!status)return msg('none');
+ const title=msg('status.'+status);
+ return ['pending','cancelled'].includes(status)?title:title+'\n\n'+msg(status);
+}
+async function consult(db,i){
+ await i.deferReply(privateReply);
+ const {rows:[latest]}=await db.query(`SELECT status FROM public.corvo_admissoes
+  WHERE guild_id=$1 AND user_id=$2
+  ORDER BY created_at DESC, (status='pending') DESC, reviewed_at DESC, id DESC LIMIT 1`,[i.guildId,i.user.id]);
+ return i.editReply({content:resultText(latest?.status),allowedMentions:quiet});
 }
 async function render(db,guild,a,firstSend=false){
  const ch=await guild.channels.fetch(ADMIN);
@@ -84,25 +95,8 @@ async function render(db,guild,a,firstSend=false){
  if(m.id!==a.admin_message||done&&!a.updated_card)
   await db.query('UPDATE public.corvo_admissoes SET admin_message=$2,updated_card=$3 WHERE id=$1',[a.id,m.id,done]);
 }
-async function notify(db,guild,a){
- if(['pending','cancelled'].includes(a.status)||a.result_message)return;
- const ch=await guild.channels.fetch(REQUEST);
- const previous=await reg.findMessage(ch,m=>m.content?.endsWith('Ref. '+a.id));
- let result=previous?.id;
- if(!result){
-  const active=await reg.get(db,guild.id,a.user_id);
-  if(active?.character_id!==a.character_id)result='obsolete';
-  else{
-   const pref=await language.preference(db,guild.id,a.user_id);
-   if(!pref?.locale||pref.pendente)return;
-   result=(await ch.send(notification(a,pref.locale))).id;
-  }
- }
- await db.query('UPDATE public.corvo_admissoes SET result_message=$2 WHERE id=$1',[a.id,result]);
-}
 async function deliver(db,guild,a){
  await render(db,guild,a).catch(log);
- await notify(db,guild,a).catch(log);
 }
 async function active(db,guild,id){
  const m=await life.live(guild,id);
@@ -118,8 +112,8 @@ async function request(db,guild,id){
  const base=roles.admissionBase(m);
  if(!base)return 'invalid';
  const {rows:[a]}=await db.query(`INSERT INTO public.corvo_admissoes
-  (guild_id,user_id,character_id,joined_at,profile,avatar,initial_role,admin_channel)
-  VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING *`,
+  (guild_id,user_id,character_id,joined_at,profile,avatar,initial_role,admin_channel,created_at)
+  VALUES($1,$2,$3,$4,$5,$6,$7,$8,clock_timestamp()) ON CONFLICT DO NOTHING RETURNING *`,
   [guild.id,id,record.character_id,m.joinedTimestamp,record.data,m.displayAvatarURL(),base,ADMIN]);
  if(!a)return 'pending';
  await render(db,guild,a,true).catch(log);
@@ -198,8 +192,7 @@ function install(client,g,pool){
    }
    const jobs=await pool.query(`SELECT id,user_id FROM public.corvo_admissoes WHERE guild_id=$1 AND
     ((status='pending' AND ($2 OR admin_message IS NULL OR intent IS NOT NULL))
-    OR (status<>'pending' AND NOT updated_card)
-    OR (status NOT IN ('pending','cancelled') AND result_message IS NULL))`,[g,check]);
+    OR (status<>'pending' AND NOT updated_card))`,[g,check]);
    for(const job of jobs.rows)await life.lock(pool,g,job.user_id,async db=>{
     const a=await load(db,g,job.id);
     if(a.status==='pending')await decide(db,guild,a,null,'recover');
@@ -215,11 +208,16 @@ function install(client,g,pool){
   else if(m.channelId!==ADMIN)return;
   lastCheck=0;void tick();
  });
- actions.listen(client,g,'admit',async i=>{
+ actions.listen(client,g,'admit',i=>handle(pool,panelId,i));
+}
+// Use the same ephemeral acknowledgement as /pd. editReply inherits its visibility.
+async function handle(pool,panelId,i){
+  const g=i.guildId;
   const [,action,id]=i.customId.split(':');
   const reply=key=>i.deferred?i.editReply({content:msg(key),allowedMentions:quiet}):i.reply({...privateReply,content:msg(key)});
-  if(action==='request'){
+  if(action==='request'||action==='consult'){
    if(i.channelId!==REQUEST||i.message.id!==panelId)return reply('closed');
+   if(action==='consult')return consult(pool,i);
    await i.deferReply(privateReply);
    return reply(await life.lock(pool,g,i.user.id,db=>request(db,i.guild,i.user.id)));
   }
@@ -238,6 +236,5 @@ function install(client,g,pool){
    return decide(db,i.guild,current,i.user.id,action==='reason'?'reject':action,reason);
   });
   return reply(result);
- });
 }
-module.exports={install,request,decide,authorized,ensurePanel,panel,card,notification,modal,load,deliver,REQUEST,ADMIN};
+module.exports={install,handle,request,decide,authorized,ensurePanel,panel,card,resultText,consult,modal,load,deliver,REQUEST,ADMIN};

@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261215.5` · **Hospedagem** Railway
+**Versão do Corvo** `20261215.6` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -13,7 +13,7 @@ Bot do Discord do **Colégio de Winterhold** para registro de personagens, gest�
 1. **Escolha seu idioma.** Em 📜・registro-de-personagem, selecione Português (Brasil) ou Español. Todos os membros humanos, inclusive a Staff, precisam escolher um idioma para interagir com o Corvo. Você pode trocar a preferência no mesmo painel sem refazer a ficha.
 2. **Registre seu personagem.** Clique em **Registrar personagem**. Na primeira etapa, informe nome, raça e idade em anos. Na segunda, preencha cidadania, facção/clã/corte e profissão. Todos os campos são obrigatórios. Use dados fictícios. Nome e raça juntos podem ter até 29 caracteres.
 3. **Confira a ficha.** Use **Minha ficha** para continuar um rascunho, retomar uma finalização interrompida ou consultar o cadastro concluído. O Corvo define o apelido no formato `Nome | Raça` e publica a ficha nos arquivos da [Staff](https://discord.com/channels/1581867137860108483/1582195527976751106) e do [Conselho Arcano](https://discord.com/channels/1581867137860108483/1582195529356415167). Conselheiros e Arquimago têm acesso de leitura ao segundo arquivo.
-4. **Solicite admissão** em [📩・solicitações](https://discord.com/channels/1581867137860108483/1581897829939679342) com a ficha concluída. Use qualquer um dos dois botões. O Corvo responde no idioma salvo.
+4. **Solicite admissão** em [📩・solicitações](https://discord.com/channels/1581867137860108483/1581897829939679342) com a ficha concluída. Clique em **Solicitar admissão** e acompanhe o pedido em **Consultar solicitação**. O Corvo responde no idioma salvo.
 5. **Escolha uma escola** quando tiver um cargo elegível. As opções são Destruição, Conjuração, Restauração, Ilusão e Alteração. A escolha substitui a escola anterior. Membros suspensos não podem usar o menu.
 
 O registro é obrigatório para membros humanos, exceto a Staff. O Corvo ignora bots e verifica o cadastro no Supabase, que é a fonte oficial das fichas. O apelido sozinho não comprova registro. O cargo **📋・Registro Pendente** identifica quem ainda precisa concluir a ficha. Enquanto a ficha estiver pendente, o membro só pode acessar **📢・avisos**, **📢・avisos-es** e **📜・registro-de-personagem**. O Corvo mantém os cargos acadêmicos e restaura o acesso correspondente ao concluir a ficha. O proprietário e os administradores ignoram restrições de canal do Discord.
@@ -32,7 +32,7 @@ No [canal de Admissão](https://discord.com/channels/1581867137860108483/1581897
 - **Aprovar Aluno** atribui Estudante sem conceder graduação ou escola. A primeira graduação fica a cargo da equipe.
 - **Recusar** exige um motivo visível no histórico administrativo. Os cargos são preservados e o jogador pode solicitar novamente.
 
-O resultado menciona apenas o jogador no canal de solicitações, no idioma salvo e sem o motivo da recusa. A saída do servidor ou a morte permanente cancela pedidos pendentes. Após uma falha, o Corvo confere o cargo antes de concluir a decisão e retoma entregas pendentes. A equipe pode consultar a mensagem original para verificar o estado do pedido.
+No painel fixado, **🔎 Consultar solicitação** exibe o pedido mais recente em uma resposta efêmera, visível apenas para quem clicou, no idioma salvo. Confirmações de envio, avisos de pendência, erros e confirmações individuais da equipe também usam respostas efêmeras nativas do Discord. O Corvo não publica resultados no canal nem envia DMs. Motivos e dados da avaliação ficam restritos à equipe. A saída do servidor ou a morte permanente cancela pedidos pendentes. Após uma falha, o Corvo confere o cargo antes de concluir a decisão e retoma atualizações administrativas pendentes. A equipe pode consultar a mensagem original para verificar o estado do pedido.
 
 ### Saída e retorno
 
@@ -128,7 +128,7 @@ Para preparar o esquema inicial e gravar a configuração do servidor, execute `
 |---|---|
 | [index.js](index.js) | Cliente Discord, comandos de cargos e limpeza, menu de escolas e saúde HTTP. |
 | [exclusive-roles.js](exclusive-roles.js) | Compatibilidade acadêmica e restauração de cargos em `corvo_suspended_roles`. |
-| [admission.js](admission.js) e [admission.sql](admission.sql) | Histórico, ficha no momento do pedido e entregas em `public.corvo_admissoes`. O painel fica em `corvo.registration_config.admission_panel`. |
+| [admission.js](admission.js) e [admission.sql](admission.sql) | Histórico, ficha no momento do pedido e decisões em `public.corvo_admissoes`. O painel fica em `corvo.registration_config.admission_panel`. |
 | [pre-entry.js](pre-entry.js) e [registration.sql](registration.sql) | Permissões individuais anteriores em `corvo.pre_entry` para restaurar o acesso após o registro ou a isenção. |
 | [member-audit.js](member-audit.js) | Auditoria de entradas e saídas e atribuição de Visitante. |
 | [language.js](language.js) e [language.sql](language.sql) | Preferências em `public.corvo_idiomas`, IDs dos cargos e painel em `public.corvo_idiomas_config`. |

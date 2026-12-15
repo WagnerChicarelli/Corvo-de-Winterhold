@@ -227,23 +227,23 @@ function install(client,g,pool){
   if(i.guildId!==g||i.user.bot)return;
   if(i.customId===selectId){
    if(!cfg||i.channelId!==ENTRY||i.message.id!==cfg.message||!locales.includes(i.values[0]))throw Error('Language panel unavailable');
-   await i.deferReply({flags:64});
+   await i.deferReply({flags:MessageFlags.Ephemeral});
    await user(i.user.id,(db,m)=>choose(db,m,cfg.ids,i.values[0],m.id));
    return i.editReply(t('language.changed',{},i.values[0]));
   }
   const pref=await preference(pool,g,i.user.id);
-  if(i.customId?.startsWith('admit:')&&!i.customId.startsWith('admit:request:')&&!require('./admission').authorized(i.member)){
+  if(i.customId?.startsWith('admit:')&&!/^admit:(request|consult):/.test(i.customId)&&!require('./admission').authorized(i.member)){
    const content=pref?.locale?t('admission.denied',{},pref.locale):both('admission.denied',{},'\n');
-   return i.reply({content,flags:64,allowedMentions:quiet});
+   return i.reply({content,flags:MessageFlags.Ephemeral,allowedMentions:quiet});
   }
   const restricted=i.commandName==='pd'||i.customId?.startsWith('pd:');
   if(restricted&&!require('./staff-actions').authorized(i.member)){
    require('./staff-actions').revoke(i.user.id);
    const content=pref?.locale?t('staff.denied',{},pref.locale):both('staff.denied',{},'\n');
-   return i.reply({content,flags:64,allowedMentions:quiet});
+   return i.reply({content,flags:MessageFlags.Ephemeral,allowedMentions:quiet});
   }
   if(!canInteract(pref,i.member,cfg?.ids)||Number(pref.entrada)!==i.member.joinedTimestamp)
-   return i.reply({content:both('language.required',{channel:ENTRY},'\n'),flags:64,allowedMentions:quiet});
+   return i.reply({content:both('language.required',{channel:ENTRY},'\n'),flags:MessageFlags.Ephemeral,allowedMentions:quiet});
   // AsyncLocalStorage keeps simultaneous users and their modal submissions isolated.
   return run(pref.locale,()=>client.emit('localizedInteraction',i));
  }
@@ -251,7 +251,7 @@ function install(client,g,pool){
   log(e);
   const text=both('common.error');
   if(i.deferred)await i.editReply(text).catch(log);
-  else if(!i.replied)await i.reply({content:text,flags:64}).catch(log);
+  else if(!i.replied)await i.reply({content:text,flags:MessageFlags.Ephemeral}).catch(log);
  }));
  return ()=>ready;
 }
