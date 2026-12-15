@@ -1,5 +1,7 @@
 # 🐦‍⬛ Corvo de Winterhold
 
+**Versão do Corvo** `20261215.4` · **Hospedagem** Railway
+
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
 [Selecionar idioma](https://discord.com/channels/1581867137860108483/1581897827653787789/1582195531986509997) · [Registrar personagem](https://discord.com/channels/1581867137860108483/1581897827653787789/1582205320506122423) · [Escolher escola](https://discord.com/channels/1581867137860108483/1581932194308563085/1581932237568606260) · [Ver calendário](https://discord.com/channels/1581867137860108483/1582171501237374976/1582171505201254471)
@@ -8,12 +10,14 @@ Bot do Discord do **Colégio de Winterhold** para registro de personagens, gest�
 
 ## Primeiros passos no Discord
 
-1. **Escolha seu idioma.** Em 📝・inscrição-no-colégio, selecione Português (Brasil) ou Español. Todos os membros humanos, inclusive a Staff, precisam escolher um idioma para interagir com o Corvo. Você pode trocar a preferência no mesmo painel sem refazer a ficha.
+1. **Escolha seu idioma.** Em 📜・registro-de-personagem, selecione Português (Brasil) ou Español. Todos os membros humanos, inclusive a Staff, precisam escolher um idioma para interagir com o Corvo. Você pode trocar a preferência no mesmo painel sem refazer a ficha.
 2. **Registre seu personagem.** Clique em **Registrar personagem**. Na primeira etapa, informe nome, raça e idade em anos. Na segunda, preencha cidadania, facção/clã/corte e profissão. Todos os campos são obrigatórios. Use dados fictícios. Nome e raça juntos podem ter até 29 caracteres.
 3. **Confira a ficha.** Use **Minha ficha** para continuar um rascunho, retomar uma finalização interrompida ou consultar o cadastro concluído. O Corvo define o apelido no formato `Nome | Raça` e publica a ficha nos arquivos da [Staff](https://discord.com/channels/1581867137860108483/1582195527976751106) e do [Conselho Arcano](https://discord.com/channels/1581867137860108483/1582195529356415167). Conselheiros e Arquimago têm acesso de leitura ao segundo arquivo.
 4. **Escolha uma escola** quando tiver um cargo elegível. As opções são Destruição, Conjuração, Restauração, Ilusão e Alteração. A escolha substitui a escola anterior. Membros suspensos não podem usar o menu.
 
-O registro é obrigatório para membros humanos, exceto a Staff. O Corvo ignora bots e verifica o cadastro no Supabase, que é a fonte oficial das fichas. O apelido sozinho não comprova registro. O cargo **📋・Registro Pendente** identifica quem ainda precisa concluir a ficha. A pendência não bloqueia canais, não rebaixa membros e não remove cargos acadêmicos.
+O registro é obrigatório para membros humanos, exceto a Staff. O Corvo ignora bots e verifica o cadastro no Supabase, que é a fonte oficial das fichas. O apelido sozinho não comprova registro. O cargo **📋・Registro Pendente** identifica quem ainda precisa concluir a ficha. Enquanto a ficha estiver pendente, o membro só pode acessar **📢・avisos**, **📢・avisos-es** e **📜・registro-de-personagem**. O Corvo mantém os cargos acadêmicos e restaura o acesso correspondente ao concluir a ficha. O proprietário e os administradores ignoram restrições de canal do Discord.
+
+A pré-entrada usa o painel do Corvo. O Onboarding nativo está desativado. Quando há um único cargo de idioma e nenhuma preferência salva, o Corvo sincroniza a escolha com o Supabase. O painel continua disponível para alterações.
 
 O Corvo não envia mensagens privadas. Formulários e respostas individuais usam a preferência salva. Painéis e avisos públicos são bilíngues. Os nomes dos comandos podem variar conforme o idioma do cliente Discord. Os dados escritos pelo jogador permanecem como foram enviados.
 
@@ -71,7 +75,7 @@ A indicação de Candidato a Arquimago é exclusiva da Staff. Pesquisador e Estu
 - A retirada de um cargo principal pode ativar o retorno ao nível anterior. Confira o perfil antes de fazer outra alteração.
 - Na suspensão, o Corvo salva os cargos anteriores no PostgreSQL e tenta restaurá-los ao final. Os cargos de idioma e de registro ficam fora da normalização acadêmica.
 - Cada pessoa mantém uma preferência de idioma. O Corvo consulta a auditoria para distinguir mudanças administrativas de alterações indevidas. Se um administrador retirar o idioma sem substituí-lo, o membro deve escolher novamente.
-- Na configuração do Colégio, Dyno atribui Visitante na entrada e Sapphire registra entradas e saídas. Essas integrações são externas ao processo do Corvo.
+- Na entrada, o Corvo verifica se pode atribuir Visitante e registra o resultado em 📥・entradas. Na saída, registra os cargos disponíveis e a permanência em 📤・saídas antes da limpeza do cadastro.
 
 ## Instalação e operação
 
@@ -99,7 +103,7 @@ Preencha o arquivo local. Acrescente `DATABASE_URL`, que não consta no modelo a
 | `GUILD_ID` | ID do servidor do Colégio. |
 | `DATABASE_URL` | Conexão PostgreSQL do Supabase. |
 | `PORT` | Porta HTTP, com padrão 10000. |
-| `RENDER_GIT_COMMIT` | Preenchida pelo Render para identificar o commit publicado. |
+| `RAILWAY_GIT_COMMIT_SHA` | Preenchida pela Railway para identificar o commit publicado. |
 
 Nunca versione credenciais ou o arquivo `.env`. [db.js](db.js) usa [supabase-ca.crt](supabase-ca.crt) para validar TLS. Antes de usar outro banco, revise o certificado e os papéis PostgreSQL `anon` e `authenticated` referenciados nas migrações.
 
@@ -111,6 +115,8 @@ Para preparar o esquema inicial e gravar a configuração do servidor, execute `
 |---|---|
 | [index.js](index.js) | Cliente Discord, comandos de cargos e limpeza, menu de escolas e saúde HTTP. |
 | [exclusive-roles.js](exclusive-roles.js) | Compatibilidade acadêmica e restauração de cargos em `corvo_suspended_roles`. |
+| [pre-entry.js](pre-entry.js) e [registration.sql](registration.sql) | Permissões individuais anteriores em `corvo.pre_entry` para restaurar o acesso após o registro ou a isenção. |
+| [member-audit.js](member-audit.js) | Auditoria de entradas e saídas e atribuição de Visitante. |
 | [language.js](language.js) e [language.sql](language.sql) | Preferências em `public.corvo_idiomas`, IDs dos cargos e painel em `public.corvo_idiomas_config`. |
 | [i18n](i18n/index.js) | Catálogos [pt-BR](i18n/locales/pt-BR.json) e [es](i18n/locales/es.json). Chaves ausentes geram aviso e usam português como alternativa. |
 | [registration.js](registration.js) e [registration.sql](registration.sql) | Fichas e etapas em `corvo.characters`, canais e painel em `corvo.registration_config`. |
@@ -120,7 +126,7 @@ Para preparar o esquema inicial e gravar a configuração do servidor, execute `
 | [permanent-death.js](permanent-death.js) e [staff-actions.js](staff-actions.js) | Confirmação, autorização e histórico independente em `public.corvo_pd`. |
 | [announcements.js](announcements.js) e [SQL](announcements.sql) | Canais e entregas em `public.corvo_canais_avisos` e `public.corvo_comunicados`. |
 
-Execute `npm start` para iniciar o bot. **Evite uma segunda instância com o token de produção enquanto o Render estiver ativo.** A inicialização pode registrar comandos, publicar painéis e sincronizar cargos reais. Para usar outro servidor, revise os IDs e as verificações de servidor em todos os módulos antes de iniciar. Trocar apenas `GUILD_ID` é insuficiente.
+Execute `npm start` para iniciar o bot. **Evite uma segunda instância com o token de produção enquanto a Railway estiver ativo.** A inicialização pode registrar comandos, publicar painéis e sincronizar cargos reais. Para usar outro servidor, revise os IDs e as verificações de servidor em todos os módulos antes de iniciar. Trocar apenas `GUILD_ID` é insuficiente.
 
 ## Testes
 
@@ -128,7 +134,7 @@ Execute `npm start` para iniciar o bot. **Evite uma segunda instância com o tok
 npm.cmd test
 ```
 
-A suíte verifica sintaxe, compatibilidade de cargos, agenda, calendário, registro, idiomas, saídas, PD e avisos. Sem `AGENDA_TEST_DB`, os testes de integração com PostgreSQL são ignorados. Para executar a suíte completa, use um banco de testes com permissão para criar esquemas e com os papéis `anon` e `authenticated`. Exemplo em uma sessão PowerShell com a conexão de teste já definida em `TEST_DATABASE_URL`.
+A suíte verifica sintaxe, compatibilidade de cargos, agenda, calendário, registro, pré-entrada, idiomas, entradas, saídas, PD e avisos. Sem `AGENDA_TEST_DB`, os testes de integração com PostgreSQL são ignorados. Para executar a suíte completa, use um banco de testes com permissão para criar esquemas e com os papéis `anon` e `authenticated`. Exemplo em uma sessão PowerShell com a conexão de teste já definida em `TEST_DATABASE_URL`.
 
 ```powershell
 $env:AGENDA_TEST_DB = $env:TEST_DATABASE_URL
@@ -137,17 +143,15 @@ npm.cmd test
 
 As integrações usam esquemas isolados e desfazem as transações. Confira o total de testes ignorados. Mudanças nos fluxos do Discord também exigem validação com uma conta de teste.
 
-## GitHub Actions e Render
+## GitHub Actions e Railway
+
+Antes de cada push, atualize este README com as mudanças da entrega e confira a versão em `index.js`. Inclua a documentação no mesmo envio.
 
 1. [Corvo CI](.github/workflows/ci.yml) executa os testes em Node.js 24 e PostgreSQL 16 em pull requests, envios para `main` e execuções manuais.
-2. O Render publica automaticamente a partir de `main`. O deploy pode começar antes do término dos testes.
-3. [Conferir versão no Render](.github/workflows/render.yml) roda após o sucesso da CI de um envio para `main` ou por acionamento manual. Confere o commit esperado e os indicadores dos módulos no [endpoint de saúde](https://corvo-de-winterhold.onrender.com/health).
+2. A Railway publica a partir de `main`. Confira o commit e o estado do deploy no serviço Corvo-de-Winterhold em produção.
+3. Verifique nos logs a conexão com o Discord e o banco, o registro dos comandos e a conclusão da verificação de pré-entrada.
 
-```powershell
-Invoke-RestMethod https://corvo-de-winterhold.onrender.com/health
-```
-
-HTTP 200 indica conexão com Discord, registro dos comandos principais e resposta do banco. HTTP 503 indica serviço degradado. Para validar a publicação, confira também `agenda`, `calendar`, `registration`, `languages` e `announcements`. Todos devem estar ativos. O campo `build` identifica a versão do código e `commit` mostra os sete primeiros caracteres da revisão em execução.
+O endpoint interno `/health` informa o estado do bot. HTTP 200 indica conexão com Discord, registro dos comandos principais e resposta do banco. HTTP 503 indica serviço degradado. Para validar a publicação, confira também `agenda`, `calendar`, `registration`, `languages` e `announcements`. Todos devem estar ativos. O campo `build` identifica a versão do código e `commit` mostra os sete primeiros caracteres da revisão em execução.
 
 ## Licença
 
