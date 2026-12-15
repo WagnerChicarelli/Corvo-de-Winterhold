@@ -7,7 +7,7 @@ const LISTENER='1581897785869869119';
 const STUDENT='1581897785140314243',NOVICE='1581897806212370442';
 const RESEARCHER='1581897783558803468',MASTER='1581897792643932211';
 const SENIOR_ACADEMIC=[PROFESSOR,'1581897777217019964','1581897775904202862'];
-const SUSPENDED='1581897789636354229';
+const {SUSPENDED,installTimeouts}=require('./timeout-role');
 const STAFF='1581897774822068396',ARCH='1581897775904202862',COUNCIL='1581897777217019964',CANDIDATE='1581897791112745080',VISITOR='1581897788101361774',AUDIT='1581922200166867106';
 const exclusive=[...institutional,COUNCIL,PROFESSOR,...degrees,...schools,CANDIDATE];
 const managed=new Set([...exclusive,STAFF]);
@@ -92,12 +92,10 @@ function resolve(before,after){
  if(newArch&&after.has(COUNCIL))removed.add(COUNCIL);
  return [...removed];
 }
-// Registration is independent of grades, base roles and suspension snapshots.
+// Registration is independent of grades, base roles and timeouts.
 const control=role=>require('./language').isLanguage(role)||role?.name==='📋・Registro Pendente';
 const academicIds=m=>new Set([...m.roles.cache.values()].filter(r=>r.id!==m.guild?.id&&!control(r)).map(r=>r.id));
 function install(client,guildId,pool){
- const ready=pool?pool.query(`CREATE TABLE IF NOT EXISTS corvo_suspended_roles (guild_id text NOT NULL,user_id text NOT NULL,role_ids jsonb NOT NULL,updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(guild_id,user_id))`):Promise.reject(new Error("Database unavailable for suspension snapshots"));
- ready.catch(e=>console.error("Suspension snapshot table unavailable:",e.code||e.name));
  const queues=new Map();
  function enqueue(key,work){
   const task=(queues.get(key)||Promise.resolve()).then(work)
@@ -106,6 +104,7 @@ function install(client,guildId,pool){
   task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
   return task;
  }
+ const timeouts=installTimeouts(client,guildId,enqueue);
  function recover(member){
   if(member.guild.id!==guildId||member.user.bot)return;
   return enqueue(member.id,async()=>{
@@ -114,10 +113,11 @@ function install(client,guildId,pool){
    return false;
   });
  }
- client.on('guildMemberAvailable',recover);
+ client.on('guildMemberAvailable',m=>{timeouts.check(m);return recover(m);});
  client.on('clientReady',async()=>{
   try{
    const members=await client.guilds.cache.get(guildId).members.fetch();
+   await timeouts.scan(members);
    let humans=0,restored=0;
    for(const member of members.values()){
     if(member.user.bot)continue;
@@ -145,39 +145,16 @@ function install(client,guildId,pool){
  }
  client.on('guildMemberUpdate',(old,m)=>{
   if(m.guild.id!==guildId||m.user.bot)return;
+  const sync=timeouts.update(old,m);
   const before=academicIds(old),after=academicIds(m);
-  if(before.size===after.size&&[...before].every(id=>after.has(id)))return;
+  if(before.size===after.size&&[...before].every(id=>after.has(id)))return sync;
   logRoleChanges(old,m).catch(()=>{});
-  const suspensionAdded=!before.has(SUSPENDED)&&after.has(SUSPENDED);
-  const suspensionRemoved=before.has(SUSPENDED)&&!after.has(SUSPENDED);
-  const changed=exclusive.some(id=>before.has(id)!==after.has(id))||before.has(COUNCIL)!==after.has(COUNCIL)||before.has(STAFF)!==after.has(STAFF)||before.has(SUSPENDED)!==after.has(SUSPENDED)||after.has(SUSPENDED)&&[...after].some(id=>id!==m.guild.id&&id!==SUSPENDED);
-  if(!changed)return;
+  if(![...managed].some(id=>before.has(id)!==after.has(id)))return sync;
   const key=m.id;
   return enqueue(key,async()=>{
-   let fresh=await m.guild.members.fetch({user:key,force:true});
+   const fresh=await m.guild.members.fetch({user:key,force:true});
    const hasStaff=fresh.roles.cache.has(STAFF);
-   if(suspensionAdded){
-    if(!pool)throw new Error('Database unavailable; cannot safely suspend without saving roles');
-    await ready;
-    const snapshot=[...before].filter(id=>id!==guildId&&id!==SUSPENDED);
-    await pool.query('INSERT INTO corvo_suspended_roles(guild_id,user_id,role_ids) VALUES($1,$2,$3::jsonb) ON CONFLICT(guild_id,user_id) DO UPDATE SET role_ids=EXCLUDED.role_ids,updated_at=now()',[guildId,key,JSON.stringify(snapshot)]);
-   }
-   if(suspensionRemoved){
-    if(!pool)throw new Error('Database unavailable; cannot restore suspended roles');
-    await ready;
-    const saved=await pool.query('SELECT role_ids FROM corvo_suspended_roles WHERE guild_id=$1 AND user_id=$2',[guildId,key]);
-    if(saved.rowCount){
-     const ids=saved.rows[0].role_ids.filter(id=>id!==guildId&&id!==SUSPENDED);
-     const valid=ids.filter(id=>fresh.guild.roles.cache.has(id)&&!control(fresh.guild.roles.cache.get(id)));
-     if(valid.length)fresh=await fresh.roles.add(valid,'Corvo: restore roles after suspension');
-     await pool.query('DELETE FROM corvo_suspended_roles WHERE guild_id=$1 AND user_id=$2',[guildId,key]);
-     console.log('Restored '+valid.length+' roles after suspension for '+key);
-    }else console.warn('No saved role snapshot for unsuspended member '+key);
-   }
-   let remove=[];
-   if(fresh.roles.cache.has(SUSPENDED))remove=fresh.roles.cache.filter(role=>!control(role)&&role.id!==fresh.guild.id&&role.id!==SUSPENDED).map(role=>role.id);
-   else if(hasStaff)remove=exclusive.filter(id=>fresh.roles.cache.has(id));
-   else remove=resolve(before,academicIds(fresh));
+   let remove=hasStaff?exclusive.filter(id=>fresh.roles.cache.has(id)):resolve(before,academicIds(fresh));
    remove=[...new Set(remove)].filter(id=>fresh.roles.cache.has(id)&&id!==STAFF&&id!==SUSPENDED);
    const currentIds=academicIds(fresh);
    const add=getDemotionAdds(before,currentIds);

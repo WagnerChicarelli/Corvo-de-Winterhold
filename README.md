@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261215.8` · **Hospedagem** Railway
+**Versão do Corvo** `20261215.9` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -88,7 +88,7 @@ A indicação de Candidato a Arquimago é exclusiva da Staff. Pesquisador e Estu
 - Ao matricular um membro manualmente, atribua **Estudante**. O Corvo retira Visitante ou Ouvinte e atribui **Novato** se faltar graduação.
 - **Pesquisador** é uma função adicional. Professor, Conselheiro e Arquimago recebem **Mestre**. O código mantém Professor para Conselheiro e Arquimago, que se substituem entre si.
 - A retirada de um cargo principal pode ativar o retorno ao nível anterior. Confira o perfil antes de fazer outra alteração.
-- Na suspensão, o Corvo salva os cargos anteriores no PostgreSQL e tenta restaurá-los ao final. Os cargos de idioma e de registro ficam fora da normalização acadêmica.
+- Use **Castigo** no Discord para suspender, ajustar a duração ou liberar alguém. O Corvo mantém **Suspenso** apenas enquanto o castigo estiver ativo e corrige mudanças manuais nesse cargo. Todos os demais cargos permanecem no perfil. As permissões dos canais continuam sob controle da administração.
 - Cada pessoa mantém uma preferência de idioma. O Corvo consulta a auditoria para distinguir mudanças administrativas de alterações indevidas. Se um administrador retirar o idioma sem substituí-lo, o membro deve escolher novamente.
 - Na entrada, o Corvo verifica se pode atribuir Visitante e registra o resultado em 📥・entradas. Na saída, registra os cargos disponíveis e a permanência em 📤・saídas antes da limpeza do cadastro.
 
@@ -129,7 +129,8 @@ Para preparar o esquema inicial e gravar a configuração do servidor, execute `
 | Módulo | Responsabilidade e persistência |
 |---|---|
 | [index.js](index.js) | Cliente Discord, comandos de cargos e limpeza, menu de escolas e saúde HTTP. |
-| [exclusive-roles.js](exclusive-roles.js) | Compatibilidade acadêmica e restauração de cargos em `corvo_suspended_roles`. |
+| [exclusive-roles.js](exclusive-roles.js) | Compatibilidade acadêmica e fila de alterações por membro. |
+| [timeout-role.js](timeout-role.js) | Sincroniza Suspenso com o Discord na inicialização, nos eventos e a cada hora. Confere novamente o prazo antes da remoção. Requer Gerenciar Cargos e posição acima de Suspenso. |
 | [admission.js](admission.js) e [admission.sql](admission.sql) | Histórico, ficha no momento do pedido e decisões em `public.corvo_admissoes`. O painel fica em `corvo.registration_config.admission_panel`. |
 | [pre-entry.js](pre-entry.js) | Atribuição e remoção do cargo Registro Pendente, sem editar permissões de membros. |
 | [channel-roles.js](channel-roles.js) | Atualizações pontuais dos cargos gerenciados nos avisos e no calendário. As regras individuais existentes e as regras manuais do cargo Registro Pendente ficam fora da sincronização. |

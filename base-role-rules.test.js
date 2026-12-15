@@ -17,7 +17,7 @@ function fixture(){
   channels:{fetch:async()=>({isTextBased:()=>true,send:async()=>{}})}};
  R.install(client,guildId,{query:async()=>({rowCount:0})});
  function member(id,ids,bot=false){
-  const m={id,guild,user:{bot,displayAvatarURL:()=>''},roles:{
+  const m={id,guild,communicationDisabledUntilTimestamp:ids.includes(SUSPENDED)?Date.now()+60000:null,user:{bot,displayAvatarURL:()=>''},roles:{
    cache:new Collection([guildId,...ids].map(k=>[k,role(k)])),
    set:async target=>{writes.push(['set',id]);return member(id,target);},
    add:async k=>{writes.push(['add',id,k]);return member(id,[...ids,k]);}
