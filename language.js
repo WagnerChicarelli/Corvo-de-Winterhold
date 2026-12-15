@@ -232,6 +232,10 @@ function install(client,g,pool){
    return i.editReply(t('language.changed',{},i.values[0]));
   }
   const pref=await preference(pool,g,i.user.id);
+  if(i.customId?.startsWith('admit:')&&!i.customId.startsWith('admit:request:')&&!require('./admission').authorized(i.member)){
+   const content=pref?.locale?t('admission.denied',{},pref.locale):both('admission.denied',{},'\n');
+   return i.reply({content,flags:64,allowedMentions:quiet});
+  }
   const restricted=i.commandName==='pd'||i.customId?.startsWith('pd:');
   if(restricted&&!require('./staff-actions').authorized(i.member)){
    require('./staff-actions').revoke(i.user.id);

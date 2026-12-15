@@ -2,7 +2,7 @@ const {t,both,run,command:translateCommand}=require('./i18n');
 require('dotenv').config({quiet:true});
 const http=require('node:http');
 const {Client,Partials,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261215.4';
+const BUILD_NUMBER='20261215.5';
 const GIT_COMMIT=(process.env.RAILWAY_GIT_COMMIT_SHA||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
@@ -14,6 +14,7 @@ const languages=require('./language');
 const languageReady=languages.install(client,guildId,pool);
 require('./permanent-death').install(client,guildId,pool);
 const announcementsReady=require('./announcements').install(client,guildId,pool);
+require('./admission').install(client,guildId,pool);
 const registrationReady=require('./registration').install(client,guildId,pool);
 require('./member-audit').install(client,guildId);
 require('./character-lifecycle').install(client,guildId,pool);

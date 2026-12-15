@@ -1,7 +1,12 @@
 'use strict';
 const {readFileSync}=require('node:fs');
 const {STAFF}=require('./exclusive-roles');
-const migrate=db=>db.query(readFileSync(__dirname+'/character-lifecycle.sql','utf8'));
+async function migrate(db){
+ for(const file of ['character-lifecycle.sql','admission.sql'])await db.query(readFileSync(__dirname+'/'+file,'utf8'));
+}
+async function cancelAdmissions(db,g,u,reason,actor=null){
+ await db.query("UPDATE public.corvo_admissoes SET status='cancelled',intent=NULL,reviewer=$4,reviewed_at=now(),cancellation_reason=$3,defer_grade=false WHERE guild_id=$1 AND user_id=$2 AND status='pending'",[g,u,reason,actor]);
+}
 const reg=()=>require('./registration');
 const lock=(pool,g,u,fn)=>reg().locked(pool,'character:'+g+':'+u,fn);
 async function transaction(db,fn){
@@ -36,6 +41,7 @@ async function depart(db,g,u){
  const args=[g,u];
  await transaction(db,async()=>{
   const removed=await db.query('DELETE FROM corvo.characters WHERE guild_id=$1 AND user_id=$2 RETURNING *',args);
+  await cancelAdmissions(db,g,u,'Saída do servidor');
   await queue(db,removed.rows[0]);
   await db.query('DELETE FROM public.corvo_idiomas WHERE guild_id=$1 AND discord_user_id=$2',args);
   await db.query('DELETE FROM corvo.registration_invites WHERE guild_id=$1 AND user_id=$2',args);
@@ -72,6 +78,7 @@ async function retire(db,m,request){
   await db.query('DELETE FROM corvo.registration_invites WHERE guild_id=$1 AND user_id=$2',[g,u]);
   await db.query(`INSERT INTO public.corvo_pd(guild_id,discord_user_id,personagem_id_anterior,nome_personagem,raca,motivo,responsavel_discord_id)
    VALUES($1,$2,$3,$4,$5,$6,$7)`,[g,u,record.character_id,record.data.nome,record.data.raca,request.reason,request.actor]);
+  await cancelAdmissions(db,g,u,'Morte permanente',request.actor);
   await queue(db,record,state.epoch);
   return true;
  });

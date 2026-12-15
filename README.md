@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261215.4` · **Hospedagem** Railway
+**Versão do Corvo** `20261215.5` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -13,13 +13,26 @@ Bot do Discord do **Colégio de Winterhold** para registro de personagens, gest�
 1. **Escolha seu idioma.** Em 📜・registro-de-personagem, selecione Português (Brasil) ou Español. Todos os membros humanos, inclusive a Staff, precisam escolher um idioma para interagir com o Corvo. Você pode trocar a preferência no mesmo painel sem refazer a ficha.
 2. **Registre seu personagem.** Clique em **Registrar personagem**. Na primeira etapa, informe nome, raça e idade em anos. Na segunda, preencha cidadania, facção/clã/corte e profissão. Todos os campos são obrigatórios. Use dados fictícios. Nome e raça juntos podem ter até 29 caracteres.
 3. **Confira a ficha.** Use **Minha ficha** para continuar um rascunho, retomar uma finalização interrompida ou consultar o cadastro concluído. O Corvo define o apelido no formato `Nome | Raça` e publica a ficha nos arquivos da [Staff](https://discord.com/channels/1581867137860108483/1582195527976751106) e do [Conselho Arcano](https://discord.com/channels/1581867137860108483/1582195529356415167). Conselheiros e Arquimago têm acesso de leitura ao segundo arquivo.
-4. **Escolha uma escola** quando tiver um cargo elegível. As opções são Destruição, Conjuração, Restauração, Ilusão e Alteração. A escolha substitui a escola anterior. Membros suspensos não podem usar o menu.
+4. **Solicite admissão** em [📩・solicitações](https://discord.com/channels/1581867137860108483/1581897829939679342) com a ficha concluída. Use qualquer um dos dois botões. O Corvo responde no idioma salvo.
+5. **Escolha uma escola** quando tiver um cargo elegível. As opções são Destruição, Conjuração, Restauração, Ilusão e Alteração. A escolha substitui a escola anterior. Membros suspensos não podem usar o menu.
 
 O registro é obrigatório para membros humanos, exceto a Staff. O Corvo ignora bots e verifica o cadastro no Supabase, que é a fonte oficial das fichas. O apelido sozinho não comprova registro. O cargo **📋・Registro Pendente** identifica quem ainda precisa concluir a ficha. Enquanto a ficha estiver pendente, o membro só pode acessar **📢・avisos**, **📢・avisos-es** e **📜・registro-de-personagem**. O Corvo mantém os cargos acadêmicos e restaura o acesso correspondente ao concluir a ficha. O proprietário e os administradores ignoram restrições de canal do Discord.
 
-A pré-entrada usa o painel do Corvo. O Onboarding nativo está desativado. Quando há um único cargo de idioma e nenhuma preferência salva, o Corvo sincroniza a escolha com o Supabase. O painel continua disponível para alterações.
+A pré-entrada usa o painel do Corvo. O Onboarding nativo é configurado separadamente no Discord. Quando há um único cargo de idioma e nenhuma preferência salva, o Corvo sincroniza a escolha com o Supabase. O painel continua disponível para alterações.
 
 O Corvo não envia mensagens privadas. Formulários e respostas individuais usam a preferência salva. Painéis e avisos públicos são bilíngues. Os nomes dos comandos podem variar conforme o idioma do cliente Discord. Os dados escritos pelo jogador permanecem como foram enviados.
+
+### Admissão acadêmica
+
+Visitantes podem solicitar ingresso. Ouvintes podem solicitar a passagem para Estudante. Cada jogador pode ter uma solicitação pendente. A equipe recebe a ficha automaticamente, sem outro formulário. Membros suspensos, Estudantes e cargos superiores não podem solicitar.
+
+No [canal de Admissão](https://discord.com/channels/1581867137860108483/1581897831373865063), o Corvo usa `@here` apenas ao publicar uma solicitação. Todos os membros online com acesso podem receber a menção, inclusive Professores. Só Staff, Arquimago e Conselheiros podem decidir.
+
+- **Aprovar Ouvinte** substitui Visitante por Ouvinte.
+- **Aprovar Aluno** atribui Estudante sem conceder graduação ou escola. A primeira graduação fica a cargo da equipe.
+- **Recusar** exige um motivo visível no histórico administrativo. Os cargos são preservados e o jogador pode solicitar novamente.
+
+O resultado menciona apenas o jogador no canal de solicitações, no idioma salvo e sem o motivo da recusa. A saída do servidor ou a morte permanente cancela pedidos pendentes. Após uma falha, o Corvo confere o cargo antes de concluir a decisão e retoma entregas pendentes. A equipe pode consultar a mensagem original para verificar o estado do pedido.
 
 ### Saída e retorno
 
@@ -70,7 +83,7 @@ A indicação de Candidato a Arquimago é exclusiva da Staff. Pesquisador e Estu
 
 ### Regras automáticas
 
-- Ao matricular um membro, atribua **Estudante**. O Corvo retira Visitante ou Ouvinte e atribui **Novato** se faltar graduação.
+- Ao matricular um membro manualmente, atribua **Estudante**. O Corvo retira Visitante ou Ouvinte e atribui **Novato** se faltar graduação.
 - **Pesquisador** é uma função adicional. Professor, Conselheiro e Arquimago recebem **Mestre**. O código mantém Professor para Conselheiro e Arquimago, que se substituem entre si.
 - A retirada de um cargo principal pode ativar o retorno ao nível anterior. Confira o perfil antes de fazer outra alteração.
 - Na suspensão, o Corvo salva os cargos anteriores no PostgreSQL e tenta restaurá-los ao final. Os cargos de idioma e de registro ficam fora da normalização acadêmica.
@@ -115,6 +128,7 @@ Para preparar o esquema inicial e gravar a configuração do servidor, execute `
 |---|---|
 | [index.js](index.js) | Cliente Discord, comandos de cargos e limpeza, menu de escolas e saúde HTTP. |
 | [exclusive-roles.js](exclusive-roles.js) | Compatibilidade acadêmica e restauração de cargos em `corvo_suspended_roles`. |
+| [admission.js](admission.js) e [admission.sql](admission.sql) | Histórico, ficha no momento do pedido e entregas em `public.corvo_admissoes`. O painel fica em `corvo.registration_config.admission_panel`. |
 | [pre-entry.js](pre-entry.js) e [registration.sql](registration.sql) | Permissões individuais anteriores em `corvo.pre_entry` para restaurar o acesso após o registro ou a isenção. |
 | [member-audit.js](member-audit.js) | Auditoria de entradas e saídas e atribuição de Visitante. |
 | [language.js](language.js) e [language.sql](language.sql) | Preferências em `public.corvo_idiomas`, IDs dos cargos e painel em `public.corvo_idiomas_config`. |
@@ -134,7 +148,7 @@ Execute `npm start` para iniciar o bot. **Evite uma segunda instância com o tok
 npm.cmd test
 ```
 
-A suíte verifica sintaxe, compatibilidade de cargos, agenda, calendário, registro, pré-entrada, idiomas, entradas, saídas, PD e avisos. Sem `AGENDA_TEST_DB`, os testes de integração com PostgreSQL são ignorados. Para executar a suíte completa, use um banco de testes com permissão para criar esquemas e com os papéis `anon` e `authenticated`. Exemplo em uma sessão PowerShell com a conexão de teste já definida em `TEST_DATABASE_URL`.
+A suíte verifica sintaxe, compatibilidade de cargos, agenda, calendário, registro, pré-entrada, admissão, idiomas, entradas, saídas, PD e avisos. Sem `AGENDA_TEST_DB`, os testes de integração com PostgreSQL são ignorados. Para executar a suíte completa, use um banco de testes com permissão para criar esquemas e com os papéis `anon` e `authenticated`. Exemplo em uma sessão PowerShell com a conexão de teste já definida em `TEST_DATABASE_URL`.
 
 ```powershell
 $env:AGENDA_TEST_DB = $env:TEST_DATABASE_URL

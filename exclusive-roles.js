@@ -15,10 +15,32 @@ function needsNovice(ids){
  return ids.has(STUDENT)&&![STAFF,SUSPENDED,...SENIOR_ACADEMIC,...degrees].some(id=>ids.has(id));
 }
 function shouldAssignNovice(before,after){return !before.has(STUDENT)&&needsNovice(after);}
-async function recoverStudent(member){
+// Admission uses the same role reconciliation path, with no automatic grade.
+function admissionBase(m){
+ const ids=m.roles.cache;
+ if(m.user.bot||[STAFF,SUSPENDED,STUDENT,RESEARCHER,CANDIDATE,...SENIOR_ACADEMIC].some(id=>ids.has(id)))return null;
+ return ids.has(LISTENER)?'Ouvinte':ids.has(VISITOR)?'Visitante':null;
+}
+async function admit(m,target){
+ const base=admissionBase(m);
+ if(!base||![LISTENER,STUDENT].includes(target)||base==='Ouvinte'&&target===LISTENER)throw Error('Invalid admission');
+ const before=academicIds(m),desired=new Set(m.roles.cache.keys());
+ desired.delete(m.guild.id);
+ desired.add(target);
+ for(const id of resolve(before,new Set([...before,target])))if(id===VISITOR||id===LISTENER)desired.delete(id);
+ desired.delete(VISITOR);
+ if(target===STUDENT)desired.delete(LISTENER);
+ await m.roles.set([...desired],'Corvo · Admissão acadêmica');
+}
+async function deferredGrade(pool,m){
+ if(!pool)return false;
+ const {rowCount}=await pool.query("SELECT 1 FROM public.corvo_admissoes WHERE guild_id=$1 AND user_id=$2 AND joined_at=$3 AND defer_grade LIMIT 1",[m.guild.id,m.id,m.joinedTimestamp]);
+ return rowCount>0;
+}
+async function recoverStudent(member,pool){
  if(member.user.bot||!needsNovice(member.roles.cache))return;
  const fresh=await member.guild.members.fetch({user:member.id,force:true});
- if(!needsNovice(fresh.roles.cache))return;
+ if(!needsNovice(fresh.roles.cache)||await deferredGrade(pool,fresh))return;
  // Use individual role endpoints so a concurrent school choice survives.
  await fresh.roles.add(NOVICE,'Corvo: graduação inicial de Estudante');
  for(const id of [VISITOR,LISTENER]){
@@ -94,7 +116,7 @@ function install(client,guildId,pool){
  const queues=new Map();
  function recover(member){
   if(member.guild.id!==guildId)return;
-  return recoverStudent(member).catch(e=>console.error('Student recovery failed:',e.code||e.name));
+  return recoverStudent(member,pool).catch(e=>console.error('Student recovery failed:',e.code||e.name));
  }
  client.on('guildMemberAvailable',recover);
  client.on('clientReady',async()=>{
@@ -181,7 +203,9 @@ function install(client,guildId,pool){
    const desired=new Set(currentIds);
    for(const id of remove)desired.delete(id);
    if(!desired.has(SUSPENDED))for(const id of add)desired.add(id);
-   if(needsNovice(desired))desired.add(NOVICE);
+   if(pool&&before.has(STUDENT)&&!desired.has(SUSPENDED)&&(!desired.has(STUDENT)||degrees.some(id=>desired.has(id))))
+    await pool.query('UPDATE public.corvo_admissoes SET defer_grade=false WHERE guild_id=$1 AND user_id=$2 AND defer_grade',[guildId,key]);
+   if(needsNovice(desired)&&!await deferredGrade(pool,fresh))desired.add(NOVICE);
    for(const role of fresh.roles.cache.values())if(control(role))desired.add(role.id);
    desired.delete(guildId);
    const actual=[...fresh.roles.cache.keys()].filter(id=>id!==guildId).sort();
@@ -194,4 +218,4 @@ function install(client,guildId,pool){
   queues.set(key,task);task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
  });
 }
-module.exports={academicIds,recoverStudent,needsNovice,institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,getBaseRoleAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
+module.exports={admissionBase,admit,deferredGrade,academicIds,recoverStudent,needsNovice,institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,getBaseRoleAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
