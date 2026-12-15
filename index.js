@@ -1,17 +1,18 @@
 const {t,both,run,command:translateCommand}=require('./i18n');
 require('dotenv').config({quiet:true});
 const http=require('node:http');
-const {Client,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261215.2';
-const GIT_COMMIT=(process.env.RENDER_GIT_COMMIT||'local').slice(0,7);
+const {Client,Partials,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
+const BUILD_NUMBER='20261215.3';
+const GIT_COMMIT=(process.env.RAILWAY_GIT_COMMIT_SHA||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
-const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers]});
+const client=new Client({partials:[Partials.GuildMember],intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers]});
 let pool,dbReady=false,registered=false,checking=false;
 try{pool=require('./db');}catch(e){console.error('Database configuration unavailable:',e.code||e.name);}
 require('./exclusive-roles').install(client,guildId,pool); // Academic hierarchy, degree, school and suspension rules
 const languages=require('./language');
 const languageReady=languages.install(client,guildId,pool);
+require('./member-audit').install(client,guildId);
 require('./character-lifecycle').install(client,guildId,pool);
 require('./permanent-death').install(client,guildId,pool);
 const announcementsReady=require('./announcements').install(client,guildId,pool);
@@ -104,7 +105,6 @@ client.on('localizedInteraction',async i=>{
   await i.reply({flags:64,allowedMentions:{parse:[]},embeds:[{title:sub==='adicionar'?t('commands.added'):t('commands.removed'),color:sub==='adicionar'?0x2ecc71:0xe74c3c,description:t(sub==='adicionar'?'commands.granted':'commands.revoked',{actor:'<@'+i.user.id+'>',role:role.name,target:'<@'+target.id+'>'}),footer:{text:t('commands.footer')},timestamp:new Date().toISOString()}],allowedMentions:{parse:[]}});
  }catch(e){console.error('Interaction failed:',e.code||e.name);if(i.isRepliable()&&!i.replied&&!i.deferred)await i.reply({content:t('commands.error'),flags:64}).catch(()=>{});}
 });
-// O Dyno atribui Visitante. O Sapphire registra entradas, saídas e alterações de cargos.
 client.on(Events.Error,e=>console.error('Discord error:',e.code||e.name));
 let lastGatewayReadyAt=0,disconnectedAt=0;
 client.on('shardDisconnect',(event,shardId)=>{disconnectedAt=disconnectedAt||Date.now();console.warn('Discord gateway disconnected; shard '+shardId+'; code '+(event?.code||'unknown')+'. Discord.js will attempt to reconnect.');});

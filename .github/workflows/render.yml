@@ -1,9 +1,5 @@
 name: Conferir versão no Render
 on:
-  workflow_run:
-    workflows: ["Corvo CI"]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
