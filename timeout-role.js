@@ -4,7 +4,18 @@ const SUSPENDED='1581897789636354229';
 const until=m=>m.communicationDisabledUntilTimestamp||0;
 const held=m=>m.roles.cache.has(SUSPENDED);
 
-function installTimeouts(client,guildId,enqueue){
+// Only a role assigned by this synchronizer expires with the native timeout.
+async function ownership(pool,m,value){
+ const params=[m.guild.id,m.id,m.joinedTimestamp];
+ const where=' WHERE guild_id=$1 AND user_id=$2 AND joined_at=$3';
+ const result=value===undefined
+  ?await pool.query('SELECT timeout_role FROM corvo.character_sessions'+where,params)
+  :await pool.query('UPDATE corvo.character_sessions SET timeout_role=$4'+where+' RETURNING timeout_role',[...params,value]);
+ if(!result.rowCount)throw Error('Missing membership session');
+ return result.rows[0].timeout_role;
+}
+
+function installTimeouts(client,guildId,enqueue,pool){
  const states=new Map();
  const eligible=m=>m.guild.id===guildId&&!m.user.bot;
  function forget(id){
@@ -23,10 +34,10 @@ function installTimeouts(client,guildId,enqueue){
   },Math.min(24*24*HOUR,Math.max(1,deadline-Date.now())));
   state.timer.unref();
  }
- function check(m,force=false){
+ function check(m,force=false,removed=false){
   if(!eligible(m))return;
   const id=m.id;
-  if(!force&&!held(m)&&until(m)<=Date.now()&&!states.has(id))return;
+  if(!removed&&!force&&!held(m)&&until(m)<=Date.now()&&!states.has(id))return;
   const state=states.get(id)||{};
   states.set(id,state);
   const revision=state.revision=Symbol();
@@ -40,9 +51,19 @@ function installTimeouts(client,guildId,enqueue){
     if(!current())return;
     const end=until(fresh);
     const active=end>Date.now();
-    if(active!==held(fresh)){
-     if(active)await fresh.roles.add(SUSPENDED,'Corvo · Castigo ativo');
-     else await fresh.roles.remove(SUSPENDED,'Corvo · Castigo encerrado ou ausente');
+    if(active&&!held(fresh)){
+     await ownership(pool,fresh,true);
+     if(!current())return;
+     await fresh.roles.add(SUSPENDED,'Corvo · Castigo ativo');
+    }else if(!active&&held(fresh)){
+     const automatic=await ownership(pool,fresh);
+     if(!current())return;
+     if(automatic){
+      await fresh.roles.remove(SUSPENDED,'Corvo · Fim do castigo automático');
+      await ownership(pool,fresh,false);
+     }
+    }else if(!active&&(removed||force||state.timer)){
+     await ownership(pool,fresh,false);
     }
     if(!current())return;
     if(active)schedule(fresh,state,end);
@@ -56,7 +77,7 @@ function installTimeouts(client,guildId,enqueue){
   });
  }
  function update(old,m){
-  if(until(old)!==until(m)||held(old)!==held(m))return check(m);
+  if(until(old)!==until(m)||held(old)!==held(m))return check(m,false,held(old)&&!held(m));
  }
  client.on('guildMemberRemove',m=>{if(m.guild.id===guildId)forget(m.id);});
  client.on('guildMemberAdd',m=>check(m));
@@ -79,4 +100,4 @@ function installTimeouts(client,guildId,enqueue){
  setInterval(()=>{if(client.isReady())return scan();},HOUR).unref();
  return {update,scan,check};
 }
-module.exports={SUSPENDED,installTimeouts};
+module.exports={SUSPENDED,installTimeouts,ownership};

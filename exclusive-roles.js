@@ -106,7 +106,7 @@ function install(client,guildId,pool){
   task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
   return task;
  }
- const timeouts=installTimeouts(client,guildId,enqueue);
+ const timeouts=installTimeouts(client,guildId,enqueue,pool);
  function recover(member){
   if(member.guild.id!==guildId||member.user.bot)return;
   return enqueue(member.id,async()=>{

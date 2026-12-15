@@ -67,7 +67,15 @@ test('ciclo de vida, PD e entrega em PostgreSQL isolado',{skip:!process.env.AGEN
    assert.ok(m.roles.cache.has(roles.STUDENT));
    assert.equal((await session()).held_roles,null);
    await hold.sync(db,m,await session(),true,'pending');
-   assert.equal((await life.bind(db,member(m.id,200))).held_roles,null);
+   const {ownership}=require('./timeout-role');
+   assert.equal(await ownership(db,m),false);
+   await ownership(db,m,true);
+   assert.equal(await ownership(db,m),true);
+   const next=member(m.id,200);
+   assert.equal((await life.bind(db,next)).held_roles,null);
+   assert.equal(await ownership(db,next),false);
+   await assert.rejects(ownership(db,m,true));
+   assert.equal(await ownership(db,next),false);
    people.delete(m.id);await life.inspect(db,guild,m.id);
   });
   const data={nome:'Elara',raca:'Nord',idade:'22',cidadania:'Whiterun',faccao:'Nenhuma',profissao:'Maga'};

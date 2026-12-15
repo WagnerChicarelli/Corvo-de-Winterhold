@@ -22,3 +22,4 @@ REVOKE ALL ON corvo.character_sessions,corvo.character_cleanup,public.corvo_pd F
 
 ALTER TABLE corvo.character_sessions ADD COLUMN IF NOT EXISTS held_roles text[];
 ALTER TABLE corvo.registration_config ADD COLUMN IF NOT EXISTS holds_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE corvo.character_sessions ADD COLUMN IF NOT EXISTS timeout_role boolean NOT NULL DEFAULT false;

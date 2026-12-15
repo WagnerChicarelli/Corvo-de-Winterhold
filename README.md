@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261215.10` · **Hospedagem** Railway
+**Versão do Corvo** `20261215.11` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -16,7 +16,7 @@ Bot do Discord do **Colégio de Winterhold** para registro de personagens, gest�
 4. **Solicite admissão** em [📩・solicitações](https://discord.com/channels/1581867137860108483/1581897829939679342) com a ficha concluída. Clique em **Solicitar admissão** e acompanhe o pedido em **Consultar solicitação**. O Corvo responde no idioma salvo.
 5. **Escolha uma escola** quando tiver um cargo elegível. As opções são Destruição, Conjuração, Restauração, Ilusão e Alteração. A escolha substitui a escola anterior. Membros suspensos não podem usar o menu.
 
-O registro é obrigatório para membros humanos, exceto a Staff. O Corvo ignora bots e verifica o cadastro no Supabase, que é a fonte oficial das fichas. O apelido sozinho não comprova registro. O cargo **📋・Registro Pendente** identifica quem ainda precisa concluir a ficha. A administração define manualmente quais canais esse cargo pode acessar. Enquanto houver pendência ou castigo, o Corvo guarda os cargos acadêmicos no Supabase e os retira temporariamente. Idioma, cargos de controle e integrações permanecem. A Staff é isenta da retenção. O proprietário e os administradores ignoram restrições de canal do Discord.
+O registro é obrigatório para membros humanos, exceto a Staff. O Corvo ignora bots e verifica o cadastro no Supabase, que é a fonte oficial das fichas. O apelido sozinho não comprova registro. O cargo **📋・Registro Pendente** identifica quem ainda precisa concluir a ficha. A administração define manualmente quais canais esse cargo pode acessar. Enquanto houver pendência, suspensão manual ou castigo, o Corvo guarda os cargos acadêmicos no Supabase e os retira temporariamente. Idioma, cargos de controle e integrações permanecem. A Staff é isenta da retenção. O proprietário e os administradores ignoram restrições de canal do Discord.
 
 A pré-entrada usa o painel do Corvo. O Onboarding nativo é configurado separadamente no Discord. Quando há um único cargo de idioma e nenhuma preferência salva, o Corvo sincroniza a escolha com o Supabase. O painel continua disponível para alterações.
 
@@ -88,7 +88,7 @@ A indicação de Candidato a Arquimago é exclusiva da Staff. Pesquisador e Estu
 - Ao matricular um membro manualmente, atribua **Estudante**. O Corvo retira Visitante ou Ouvinte e atribui **Novato** se faltar graduação.
 - **Pesquisador** é uma função adicional. Professor, Conselheiro e Arquimago recebem **Mestre**. O código mantém Professor para Conselheiro e Arquimago, que se substituem entre si.
 - A retirada de um cargo principal pode ativar o retorno ao nível anterior. Confira o perfil antes de fazer outra alteração.
-- Use **Castigo** no Discord para suspender, ajustar a duração ou liberar alguém. O Corvo mantém **Suspenso** apenas enquanto o castigo estiver ativo e corrige mudanças manuais nesse cargo. A devolução exige ficha concluída e fim do castigo. Se houver PD, conclua a nova ficha. Quem sai e retorna começa uma nova sessão, sem herdar cargos da anterior. As permissões dos canais continuam sob controle da administração.
+- Use **Castigo** no Discord para suspender, ajustar a duração ou liberar alguém. Para uma suspensão manual sem prazo, adicione **⛓️・Suspenso** no perfil do membro e retire o cargo para encerrar. Isso restringe o acesso pelos cargos e não inicia um castigo nativo. Se o castigo começar depois de uma suspensão manual, o cargo continuará após o prazo. Se você retirar o cargo durante um castigo ativo, o Corvo o recoloca até o fim do castigo. A devolução exige ficha concluída, fim do castigo e ausência de suspensão manual. Se houver PD, conclua a nova ficha. Quem sai e retorna começa uma nova sessão, sem herdar cargos da anterior. As permissões dos canais continuam sob controle da administração.
 - Cada pessoa mantém uma preferência de idioma. O Corvo consulta a auditoria para distinguir mudanças administrativas de alterações indevidas. Se um administrador retirar o idioma sem substituí-lo, o membro deve escolher novamente.
 - Na entrada, o Corvo aguarda o registro para liberar Visitante quando não houver outra posição e registra o resultado em 📥・entradas. Na saída, registra os cargos disponíveis e a permanência em 📤・saídas antes da limpeza do cadastro.
 
@@ -131,7 +131,7 @@ Para preparar o esquema inicial e gravar a configuração do servidor, execute `
 | [index.js](index.js) | Cliente Discord, comandos de cargos e limpeza, menu de escolas e saúde HTTP. |
 | [exclusive-roles.js](exclusive-roles.js) | Compatibilidade acadêmica e fila de alterações por membro. |
 | [role-hold.js](role-hold.js) | Guarda os cargos em `corvo.character_sessions.held_roles` antes da retirada e confirma a devolução no Discord antes de limpar a lista. Ative `holds_enabled` na configuração do servidor após retirar versões antigas. Evite alterar cargos acadêmicos durante a retenção, pois vale a lista original. |
-| [timeout-role.js](timeout-role.js) | Sincroniza Suspenso com o Discord na inicialização, nos eventos e a cada hora. Confere novamente o prazo antes da remoção. Requer Gerenciar Cargos e posição acima de Suspenso. |
+| [timeout-role.js](timeout-role.js) | Registra a atribuição automática em `corvo.character_sessions.timeout_role` e sincroniza Suspenso com o Discord na inicialização, nos eventos e a cada hora. Confere novamente o prazo antes da remoção. Requer Gerenciar Cargos e posição acima de Suspenso. |
 | [admission.js](admission.js) e [admission.sql](admission.sql) | Histórico, ficha no momento do pedido e decisões em `public.corvo_admissoes`. O painel fica em `corvo.registration_config.admission_panel`. |
 | [pre-entry.js](pre-entry.js) | Atribuição e remoção do cargo Registro Pendente, sem editar permissões de membros. |
 | [channel-roles.js](channel-roles.js) | Atualizações pontuais dos cargos gerenciados nos avisos e no calendário. As regras individuais existentes e as regras manuais do cargo Registro Pendente ficam fora da sincronização. |

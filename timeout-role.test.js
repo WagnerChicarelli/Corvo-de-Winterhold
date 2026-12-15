@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict');
 const R=require('./exclusive-roles'),S=R.SUSPENDED;
 const turn=()=>new Promise(resolve=>setImmediate(resolve));
 const extras=[R.STUDENT,R.NOVICE,R.RESEARCHER,R.schools[0],'language','pending'];
-function setup(t,initial=extras,end=null){
+function setup(t,initial=extras,end=null,automatic=false){
  t.mock.timers.enable({apis:['Date','setTimeout','setInterval'],now:100000});
  const handlers={},writes=[],reads=[];
  let current;
@@ -15,14 +15,19 @@ function setup(t,initial=extras,end=null){
  }}};
  const client={on:(e,f)=>handlers[e]=f,isReady:()=>true,guilds:{cache:new Map([['g',guild]])},
   channels:{fetch:async()=>({isTextBased:()=>true,send:async()=>{}})}};
- R.install(client,'g');
+ R.install(client,'g',{query:async(sql,args)=>{
+  if(!sql.includes('timeout_role'))return {rows:[],rowCount:0};
+  assert.deepEqual(args.slice(0,3),['g','u',123]);
+  if(args.length===4)automatic=args[3];
+  return {rowCount:1,rows:[{timeout_role:automatic}]};
+ }});
  function make(ids,until){
   const change=async add=>{
    writes.push(add?'add':'remove');
    current=make([...ids.filter(id=>id!==S),...add?[S]:[]],until);
    return current;
   };
-  return {id:'u',guild,user:{bot:false,displayAvatarURL:()=>''},communicationDisabledUntilTimestamp:until,roles:{
+  return {id:'u',joinedTimestamp:123,guild,user:{bot:false,displayAvatarURL:()=>''},communicationDisabledUntilTimestamp:until,roles:{
    cache:new Map(ids.map(id=>[id,{id,name:id==='pending'?'📋・Registro Pendente':id}])),
    add:id=>{assert.equal(id,S);return change(true);},
    remove:id=>{assert.equal(id,S);return change(false);},
@@ -67,7 +72,7 @@ test('prorrogação, redução e renovação silenciosa antes da remoção',asyn
  await f.tick(10000);
  assert.equal(f.reads.length,3);
 });
-test('alterações indevidas do cargo e retirada antecipada sem loops',async t=>{
+test('retirada manual durante castigo repõe o cargo até o fim do prazo',async t=>{
  const f=setup(t,[R.STAFF,R.PROFESSOR,R.MASTER,R.COUNCIL,'language']);
  const ids=[...f.member().roles.cache.keys()];
  await f.event(null,[...ids,S]);
@@ -75,9 +80,9 @@ test('alterações indevidas do cargo e retirada antecipada sem loops',async t=>
  await f.event(102000,ids);
  await f.event(null);
  await f.tick(3000);
- assert.deepEqual(f.writes,['remove','add','add','remove']);
+ assert.deepEqual(f.writes,['add','remove']);
  assert.deepEqual([...f.member().roles.cache.keys()],ids);
- assert.equal(f.reads.length,4);
+ assert.equal(f.reads.length,3);
 });
 test('reinício durante castigo, reconciliação repetida e prazo longo',async t=>{
  const f=setup(t,extras,100000+28*86400000);
@@ -91,7 +96,7 @@ test('reinício durante castigo, reconciliação repetida e prazo longo',async t
  assert.deepEqual(f.writes,['add','remove']);
 });
 test('reinício após expiração e reconciliação horária de evento perdido',async t=>{
- const f=setup(t,[...extras,S],99000);
+ const f=setup(t,[...extras,S],99000,true);
  await f.handlers.clientReady();
  f.silent(3800000);
  await f.tick(3600000);
@@ -107,4 +112,32 @@ test('saída durante o castigo cancela a consulta de expiração',async t=>{
 });
 test('nenhuma alteração de permissões de canais pelo sincronizador',()=>{
  assert.doesNotMatch(require('fs').readFileSync(require.resolve('./timeout-role'),'utf8'),/channels|permissionOverwrites|channelPermission/);
+});
+
+test('suspensão manual permanece sem prazo e termina ao retirar o cargo',async t=>{
+ const f=setup(t);
+ await f.event(null,[...extras,S]);
+ await f.handlers.clientReady();
+ await f.tick(3600000);
+ assert.ok(f.member().roles.cache.has(S));
+ await f.event(null,extras);
+ assert.ok(!f.member().roles.cache.has(S));
+ assert.deepEqual(f.writes,[]);
+});
+test('suspensão manual anterior sobrevive ao fim do castigo nativo',async t=>{
+ const f=setup(t,[...extras,S]);
+ await f.event(101000);
+ await f.tick(1000);
+ await f.handlers.clientReady();
+ assert.ok(f.member().roles.cache.has(S));
+ assert.deepEqual(f.writes,[]);
+});
+test('nova suspensão manual após um castigo automático',async t=>{
+ const f=setup(t);
+ await f.event(101000);
+ await f.tick(1000);
+ await f.event(null,[...extras,S]);
+ await f.handlers.clientReady();
+ assert.ok(f.member().roles.cache.has(S));
+ assert.deepEqual(f.writes,['add','remove']);
 });
