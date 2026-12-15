@@ -138,7 +138,8 @@ async function reconcile(db,m,ids,audit=auditChange){
  if(m.user.bot)return;
  const record=await preference(db,m.guild.id,m.id);
  const actual=held(m,ids),desired=record?.locale||null;
- if(record&&(record.pendente||Number(record.entrada)!==m.joinedTimestamp))
+ if(record&&Number(record.entrada)!==m.joinedTimestamp)return;
+ if(record&&record.pendente)
   return apply(db,m,ids,desired);
  if(actual.join()===(desired||''))return;
  const change=await audit(m,ids,record?+record.atualizado_em:m.joinedTimestamp);
@@ -153,12 +154,13 @@ async function reconcile(db,m,ids,audit=auditChange){
 async function manage(pool,target,role,add,actor){
  const {locked}=require('./registration');
  const g=target.guild.id;
- return locked(pool,'language:'+g+':'+target.id,async db=>{
+ return locked(pool,'character:'+g+':'+target.id,async db=>{
   const {rows:[row]}=await db.query('SELECT * FROM public.corvo_idiomas_config WHERE guild_id=$1',[g]);
   const ids={'pt-BR':row.portugues,es:row.espanhol};
   const locale=locales.find(l=>ids[l]===role.id);
   if(!locale)throw Error('Unknown language role');
   const m=await target.guild.members.fetch({user:target.id,force:true});
+  await require('./character-lifecycle').bind(db,m);
   if(!add&&!m.roles.cache.has(role.id))return;
   await choose(db,m,ids,add?locale:null,actor);
  });
@@ -172,9 +174,9 @@ function install(client,g,pool){
  const guild=()=>client.guilds.cache.get(g);
  const log=e=>console.error('Language',e.code||e.name);
  async function user(id,fn){
-  return locked(pool,'language:'+g+':'+id,async db=>{
+  return locked(pool,'character:'+g+':'+id,async db=>{
    const m=await guild().members.fetch({user:id,force:true});
-   if(!m.user.bot)return fn(db,m);
+   if(!m.user.bot){await require('./character-lifecycle').bind(db,m);return fn(db,m);}
   });
  }
  async function scan(){
@@ -227,7 +229,13 @@ function install(client,g,pool){
    return i.editReply(t('language.changed',{},i.values[0]));
   }
   const pref=await preference(pool,g,i.user.id);
-  if(!canInteract(pref,i.member,cfg?.ids))
+  const restricted=['pd','aviso'].includes(i.commandName)||/^(pd|aviso):/.test(i.customId||'');
+  if(restricted&&!require('./staff-actions').authorized(i.member)){
+   require('./staff-actions').revoke(i.user.id);
+   const content=pref?.locale?t('staff.denied',{},pref.locale):both('staff.denied',{},'\n');
+   return i.reply({content,flags:64,allowedMentions:quiet});
+  }
+  if(!canInteract(pref,i.member,cfg?.ids)||Number(pref.entrada)!==i.member.joinedTimestamp)
    return i.reply({content:both('language.required',{channel:ENTRY},'\n'),flags:64,allowedMentions:quiet});
   // AsyncLocalStorage keeps simultaneous users and their modal submissions isolated.
   return run(pref.locale,()=>client.emit('localizedInteraction',i));

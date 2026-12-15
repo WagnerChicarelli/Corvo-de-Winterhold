@@ -3,6 +3,7 @@ const {t,both,run,command:translateCommand}=require('./i18n');
 const {SlashCommandBuilder,PermissionFlagsBits:P,ChannelType,escapeMarkdown,MessageFlags}=require('discord.js');
 const {readFileSync}=require('node:fs');
 const {STAFF}=require('./exclusive-roles');
+const life=require('./character-lifecycle');
 const ROLE='📋・Registro Pendente', ADMIN='1581897920117219478';
 const quiet={parse:[]},privateReply={flags:MessageFlags.Ephemeral,allowedMentions:quiet};
 const command=new SlashCommandBuilder().setName('registro').setDescription(t('registration.command'))
@@ -103,9 +104,9 @@ function publicPanel(){
  footer:{text:t('registration.footer')}}],
  components:[new ActionRowBuilder().addComponents(action('start',t('registration.open'),ButtonStyle.Primary),action('mine',t('registration.consult'),ButtonStyle.Secondary))]};
 }
-function modal(step,data={}){
+function modal(step,data={},epoch=''){
  const examples=['Elara','Nord','25','Whiterun',t('registration.group'),'Alquimista'];
- return new ModalBuilder().setTitle(step===1?t('registration.identity'):t('registration.ties')).setCustomId('reg:save:'+step)
+ return new ModalBuilder().setTitle(step===1?t('registration.identity'):t('registration.ties')).setCustomId('reg:save:'+step+':'+epoch)
   .addLabelComponents(...fields.slice((step-1)*3,step*3).map(([id,label,max],j)=>{
    const input=new TextInputBuilder().setCustomId(id).setStyle(TextInputStyle.Short)
     .setPlaceholder(examples[(step-1)*3+j]).setRequired(true).setMinLength(id==='idade'?1:2).setMaxLength(max);
@@ -183,10 +184,10 @@ async function finish(db,m,cfg,record){
   if(!council&&record.message_id)continue;
   const channel=await m.guild.channels.fetch(council?cfg.council:cfg.archive,{force:true});
   checkArchive(channel,council);
-  const tag=both('registration.file')+' • '+m.id;
+  const tag=both('registration.file')+' • '+m.id+' · '+record.character_id;
   const existing=await findMessage(channel,msg=>msg.embeds[0]?.footer?.text===tag);
   const msg=existing||await channel.send({allowedMentions:quiet,flags:MessageFlags.SuppressNotifications,
-   nonce:(council?'c':'s')+m.id,enforceNonce:true,embeds:[{title:both('registration.title'),color:0x5865f2,footer:{text:tag},
+   nonce:(council?'c':'s')+record.character_id.slice(0,22),enforceNonce:true,embeds:[{title:both('registration.title'),color:0x5865f2,footer:{text:tag},
    fields:fields.map(([id,name])=>({name:both(name),value:escapeMarkdown(record.data[id])}))}]});
   if(!council){
    await db.query("UPDATE corvo.characters SET message_id=$3 WHERE guild_id=$1 AND user_id=$2 AND stage='named'",[...key,msg.id]);
@@ -209,8 +210,9 @@ function install(client,g,pool){
  const log=e=>console.error('Registro:',e.code||e.name);
  const withUser=(u,fn)=>locked(pool,'character:'+g+':'+u,async db=>{
   const member=await guild().members.fetch({user:u,force:true});
+  const state=await life.bind(db,member);
   const record=await get(db,g,u);
-  return fn(db,member,record);
+  return fn(db,member,record,state);
  });
  async function sync(m){
   if(!cfg||m.guild.id!==g||m.user.bot)return;
@@ -230,11 +232,13 @@ function install(client,g,pool){
    if(!cfg){
     await migrate(pool);
     await require('./language').migrate(pool);
+    await life.migrate(pool);
     cfg=await setup(guild(),pool);
     await guild().commands.create(translateCommand(command));
     client.emit('languageReady');
    }
    const {members,records}=await roster(guild(),pool);
+   await life.reconcile(pool,guild(),members);
    for(const m of members){
     const record=records.get(m.id);
     if(!m.user.bot&&(pending(m,record)!==m.roles.cache.has(cfg.role)||
@@ -256,7 +260,7 @@ function install(client,g,pool){
   if(cfg&&[STAFF,cfg.role].some(id=>old.roles.cache.has(id)!==m.roles.cache.has(id)))update(m);
  });
  async function handle(i){
-  const [,action,part]=(i.customId||'reg:page:0').split(':');
+  const [,action,part,epoch]=(i.customId||'reg:page:0').split(':');
   if(!cfg)return i.reply({...privateReply,content:t('registration.starting')});
   if(action==='page'){
    await i.deferReply(privateReply);
@@ -275,11 +279,16 @@ function install(client,g,pool){
    if(record?.stage==='done')return i.reply({...privateReply,content:t('registration.done')});
    if(!record||record.stage==='draft'){
     const step=record&&action!=='edit'?2:1;
-    return i.showModal(modal(step,record?.data));
+    const state=await life.session(pool,g,i.user.id);
+    if(!state||+state.joined_at!==i.member.joinedTimestamp||await life.blocked(pool,g,i.user.id))
+     return i.reply({...privateReply,content:t('pd.wait')});
+    return i.showModal(modal(step,record?.data,state.epoch));
    }
   }
   await i.deferReply(privateReply);
-  const result=await withUser(i.user.id,async(db,m,record)=>{
+  const result=await withUser(i.user.id,async(db,m,record,state)=>{
+   if(i.isModalSubmit()&&epoch!==state.epoch)throw new Invalid(t('registration.reopen'));
+   if(await life.blocked(db,g,m.id))return {content:t('pd.wait')};
    if(i.isModalSubmit()&&action==='save'&&(!record||record.stage==='draft')){
     const step=Number(part);
     if(step===2&&!record)throw new Invalid(t('registration.reopen'));
@@ -303,11 +312,11 @@ function install(client,g,pool){
    const body={content:e instanceof Invalid?e.message:t('registration.error'),
     allowedMentions:quiet};
    if(e.code===50013)body.content=t('registration.blocked');
-   if(i.isModalSubmit()&&e instanceof Invalid)body.components=row(button(i.customId.endsWith(':1')?'edit':'next',t('registration.fix')));
+   if(i.isModalSubmit()&&e instanceof Invalid)body.components=row(button(i.customId.startsWith('reg:save:1:')?'edit':'next',t('registration.fix')));
    if(i.deferred)await i.editReply(body).catch(log);
    else if(!i.replied)await i.reply({...body,...privateReply}).catch(log);
   });
  });
  return ()=>ready;
 }
-module.exports={fields,panel,mine,install,validate,report,pending,modal,save,get,finish,migrate,mark,roster,command,setup,locked};
+module.exports={findMessage,checkArchive,fields,panel,mine,install,validate,report,pending,modal,save,get,finish,migrate,mark,roster,command,setup,locked};

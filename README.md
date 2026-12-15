@@ -1,195 +1,153 @@
-﻿# 🐦‍⬛ Corvo de Winterhold
+# 🐦‍⬛ Corvo de Winterhold
 
-Bot de administração e apoio acadêmico do servidor Discord do **Colégio de Winterhold**. O Corvo automatiza a gestão de cargos, a progressão acadêmica, a escolha de escolas de magia, os registros de auditoria e tarefas de moderação.
+Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
-> Projeto privado/comunitário. Os IDs de servidor, canais e cargos são configurados para a estrutura atual do Colégio; adapte-os antes de reutilizar o bot em outro servidor.
+[Selecionar idioma](https://discord.com/channels/1581867137860108483/1581897827653787789/1582195531986509997) · [Registrar personagem](https://discord.com/channels/1581867137860108483/1581897827653787789/1582205320506122423) · [Escolher escola](https://discord.com/channels/1581867137860108483/1581932194308563085/1581932237568606260) · [Ver calendário](https://discord.com/channels/1581867137860108483/1582171501237374976/1582171505201254471)
 
-## ✨ Funcionalidades
+> Os links exigem acesso ao servidor e aos respectivos canais. O projeto usa IDs específicos do Colégio de Winterhold (`1581867137860108483`).
 
-### Gestão de cargos — `/cargo`
+## Primeiros passos no Discord
 
-O comando possui duas operações:
+1. **Escolha seu idioma.** Em 📝・inscrição-no-colégio, selecione Português (Brasil) ou Español. Todos os membros humanos, inclusive a Staff, precisam escolher um idioma para interagir com o Corvo. Você pode trocar a preferência no mesmo painel sem refazer a ficha.
+2. **Registre seu personagem.** Clique em **Registrar personagem**. Na primeira etapa, informe nome, raça e idade em anos. Na segunda, preencha cidadania, facção/clã/corte e profissão. Todos os campos são obrigatórios. Use dados fictícios. Nome e raça juntos podem ter até 29 caracteres.
+3. **Confira a ficha.** Use **Minha ficha** para continuar um rascunho, retomar uma finalização interrompida ou consultar o cadastro concluído. O Corvo define o apelido no formato `Nome | Raça` e publica a ficha nos arquivos da [Staff](https://discord.com/channels/1581867137860108483/1582195527976751106) e do [Conselho Arcano](https://discord.com/channels/1581867137860108483/1582195529356415167). Conselheiros e Arquimago têm acesso de leitura ao segundo arquivo.
+4. **Escolha uma escola** quando tiver um cargo elegível. As opções são Destruição, Conjuração, Restauração, Ilusão e Alteração. A escolha substitui a escola anterior. Membros suspensos não podem usar o menu.
 
-- `/cargo adicionar membro:<membro> cargo:<cargo>` — atribui um cargo.
-- `/cargo remover membro:<membro> cargo:<cargo>` — remove um cargo.
+O registro é obrigatório para membros humanos, exceto a Staff. O Corvo ignora bots e verifica o cadastro no Supabase, que é a fonte oficial das fichas. O apelido sozinho não comprova registro. O cargo **📋・Registro Pendente** identifica quem ainda precisa concluir a ficha. A pendência não bloqueia canais, não rebaixa membros e não remove cargos acadêmicos.
 
-Permissões implementadas no comando:
+O Corvo não envia mensagens privadas. Formulários e respostas individuais usam a preferência salva. Painéis e avisos públicos são bilíngues. Os nomes dos comandos podem variar conforme o idioma do cliente Discord. Os dados escritos pelo jogador permanecem como foram enviados.
 
-| Cargo de quem executa | Permissão |
+### Saída e retorno
+
+Ao sair, ser expulso ou banido, o jogador perde a ficha ativa, o rascunho, a preferência de idioma e as duas cópias administrativas do cadastro. Ao retornar, deve selecionar o idioma e começar um novo registro. Aulas, avisos, históricos acadêmicos e auditorias de PD ficam preservados.
+
+O Corvo compara a entrada atual com o vínculo salvo. Quando alguém falta na listagem, faz uma consulta individual ao Discord antes de excluir. Erros de rede, falta de permissão e listas incompletas não comprovam saída.
+
+## Aulas e calendário
+
+- **Equipe acadêmica** — no [painel de planejamento](https://discord.com/channels/1581867137860108483/1581897848654536804/1582159756368412765), use **Agendar aula** ou **Consultar agenda**. Informe tema, escola, data (`DD/MM/AAAA`) e hora (`HH:MM`, Brasília). O professor é identificado automaticamente.
+- **Edição e cancelamento** — professores gerenciam as próprias aulas. Conselheiros, Arquimago e Staff podem gerenciar todas. O sistema impede conflitos de horário para a mesma escola ou professor.
+- **Avisos** — o Corvo publica mudanças no canal da escola e programa um lembrete para 30 minutos antes, quando esse horário ainda está no futuro. A fila é persistente e depende do serviço em execução para enviar os avisos.
+- **Calendário** — a mensagem pública mostra a semana de segunda a sexta, em ordem de horário. Os botões permitem consultar outras semanas em uma resposta individual sem mudar a visão dos demais.
+
+## Comandos e permissões
+
+| Comando em português | Quem pode usar | Resultado |
+|---|---|---|
+| `/corvo` | Membros | Confirma se o bot responde. |
+| `/registro pendentes` | Staff | Exibe totais e lista paginada. O percentual considera apenas humanos obrigados a se registrar. |
+| `/cargo adicionar membro cargo` | Equipe autorizada | Atribui o cargo escolhido. |
+| `/cargo remover membro cargo` | Equipe autorizada | Retira o cargo escolhido. |
+| `/pd jogador motivo` | Staff | Exibe uma confirmação privada para encerrar a identidade atual. |
+| `/aviso` | Staff | Abre o formulário e a prévia de um comunicado em dois idiomas. |
+| `/clear horas` | Staff | Apaga mensagens das últimas 1 a 336 horas no canal atual. Confira o período antes de confirmar. |
+
+### Morte permanente e avisos
+
+Apenas o cargo Staff (`1581897774822068396`) autoriza `/pd` e `/aviso`. O Corvo verifica o cargo ao iniciar e ao confirmar. Apenas o autor pode confirmar ou cancelar. A confirmação expira em três minutos e deixa de valer se o bot reiniciar.
+
+- **PD** — selecione o jogador, informe o motivo e confira nome, raça e conta antes de confirmar. A operação é irreversível. Encerra a ficha atual, remove as cópias administrativas, limpa o apelido e libera outro registro. O idioma, as escolas e os cargos acadêmicos permanecem. A pendência volta para quem não é Staff. A auditoria bilíngue fica no arquivo do Conselho.
+- **Avisos** — escreva título e mensagem em português e em espanhol. Confira as duas versões na prévia. O Corvo publica cada texto no canal correspondente, sem tradução automática. Se uma entrega falhar, aguarde a nova tentativa automática antes de abrir outra publicação.
+- **Acesso** — a seleção de idioma dá acesso de leitura a `📢・avisos` ou `📢・avisos-es`. Sem idioma, o membro comum não vê nenhum deles. Staff e Corvo podem publicar nos dois. Administradores ignoram as restrições de canal do Discord, mas continuam sujeitos à validação do cargo Staff nos comandos.
+
+### Alterar cargos
+
+Pelo comando, selecione **membro** e **cargo** nos campos do Discord. A confirmação é individual. As alterações de cargos acadêmicos são registradas na auditoria. Para editar pelo perfil, clique com o botão direito no membro, abra **Cargos** e marque ou desmarque o cargo. A edição manual segue as permissões e a hierarquia do Discord.
+
+| Função | Alcance de `/cargo` |
 |---|---|
-| Staff | Pode atribuir e remover cargos não gerenciados do servidor. |
-| Arquimago | Pode gerenciar os cargos permitidos na lista de permissões do comando. |
-| Conselheiro | Pode gerenciar os cargos permitidos na lista de permissões do comando. |
-| Professor | Pode gerenciar os cargos permitidos na lista de permissões do comando. |
-| Pesquisador e demais cargos | Sem acesso ao comando. |
+| Professor | Visitante, Ouvinte, Estudante, graus e escolas. |
+| Conselheiro | Os anteriores, mais Professor e Pesquisador. |
+| Arquimago | Os anteriores, mais Conselheiro. |
+| Staff | Cargos não gerenciados por integrações, respeitando a hierarquia do bot. O gerenciamento de idiomas pelo comando também exige Administrador. |
 
-As alterações são anunciadas no canal em que o comando é utilizado e enviadas ao canal de auditoria de cargos. O bot também monitora alterações de cargos feitas no servidor.
+A indicação de Candidato a Arquimago é exclusiva da Staff. Pesquisador e Estudante, por si sós, não dão acesso ao comando.
 
-### Progressão e compatibilidade de cargos
+### Regras automáticas
 
-O módulo `exclusive-roles.js` aplica regras automáticas, entre elas:
+- Ao matricular um membro, atribua **Estudante**. O Corvo retira Visitante ou Ouvinte e atribui **Novato** se faltar graduação.
+- **Pesquisador** é uma função adicional. Professor, Conselheiro e Arquimago recebem **Mestre**. O código mantém Professor para Conselheiro e Arquimago, que se substituem entre si.
+- A retirada de um cargo principal pode ativar o retorno ao nível anterior. Confira o perfil antes de fazer outra alteração.
+- Na suspensão, o Corvo salva os cargos anteriores no PostgreSQL e tenta restaurá-los ao final. Os cargos de idioma e de registro ficam fora da normalização acadêmica.
+- Cada pessoa mantém uma preferência de idioma. O Corvo consulta a auditoria para distinguir mudanças administrativas de alterações indevidas. Se um administrador retirar o idioma sem substituí-lo, o membro deve escolher novamente.
+- Na configuração do Colégio, Dyno atribui Visitante na entrada e Sapphire registra entradas e saídas. Essas integrações são externas ao processo do Corvo.
 
-- Visitante e Ouvinte são cargos exclusivos: não devem coexistir com outros cargos.
-- Ao receber um cargo superior, Visitante ou Ouvinte deve ser removido.
-- Ao entrar no servidor, o membro recebe Visitante.
-- Ao perder a posição acadêmica superior, o membro pode retornar a Ouvinte.
-- Ao ficar sem cargos, o membro recebe Visitante.
-- Suspenso é tratado como estado disciplinar separado. Ao suspender, os cargos anteriores são salvos no PostgreSQL; ao retirar a suspensão, o bot tenta restaurá-los.
-- Estudante sem grau recebe Novato.
-- Pesquisador sem grau recebe Novato; se já possuir um grau, o grau existente é preservado.
-- Professor, Conselheiro ou Arquimago recebe Grau: Mestre; graus inferiores são removidos.
+## Instalação e operação
 
-As regras automáticas são executadas em resposta a atualizações de membros. A limpeza de cargos já existentes depende de uma nova alteração que acione o módulo.
+### Requisitos
 
-### Escolha da escola de magia
+Use Node.js 24.x, npm, discord.js 14 e PostgreSQL. No [Discord Developer Portal](https://discord.com/developers/applications), habilite **Server Members Intent**. O cliente usa `Guilds` e `GuildMembers`.
 
-No canal `🧙・escolha-sua-escola`, estudantes ativos podem selecionar uma escola pelo menu suspenso:
+O bot precisa visualizar canais, ler histórico e auditoria, enviar mensagens, incorporar links, gerenciar canais, mensagens, cargos e apelidos, além de fixar os painéis. Posicione seu cargo acima dos cargos que precisa gerenciar. O Discord pode impedir a alteração do apelido do proprietário ou de membros acima do bot.
 
-- 🔥 Destruição
-- 🌀 Conjuração
-- ✨ Restauração
-- 👁️ Ilusão
-- 🌿 Alteração
+### Configuração local
 
-A seleção exige o cargo Estudante e bloqueia membros Suspensos. Cada estudante pode manter uma escola: selecionar outra substitui a afiliação anterior. A escolha é registrada no canal de auditoria.
+Na raiz do projeto, instale as versões do arquivo de dependências. Exemplo em PowerShell para a primeira configuração, preservando um arquivo local existente.
 
-### Limpeza de mensagens — `/clear`
-
-`/clear horas:<quantidade>` apaga mensagens do canal atual dentro do período informado.
-
-- Disponível somente para Staff.
-- Aceita de 1 a 336 horas (até 14 dias).
-- Exige que o bot tenha a permissão **Gerenciar mensagens** no canal.
-- A confirmação é enviada de forma privada.
-- Não apaga mensagens de outros canais.
-
-### Outros recursos
-
-- `/corvo` — verifica se o bot responde no servidor.
-- Registros de entrada e saída de membros.
-- Endpoint HTTP `/health` para monitoramento do serviço e da conexão com o banco.
-- Registro de alterações de cargos no canal de auditoria.
-
-## 🧱 Tecnologias
-
-- Node.js 24.x
-- Discord.js 14
-- PostgreSQL (`pg`)
-- dotenv
-- Hospedagem compatível com processos Node.js (o projeto inclui configuração para Render/Blueprint).
-
-## ⚙️ Configuração local
-
-### Pré-requisitos
-
-- Node.js 24.x e npm.
-- Uma aplicação e um bot criados no [Discord Developer Portal](https://discord.com/developers/applications).
-- Um servidor Discord onde o bot possa ser instalado.
-- PostgreSQL acessível pelo processo do bot.
-
-### 1. Instalar dependências
-
-```bash
-npm install
+```powershell
+npm.cmd ci
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-### 2. Configurar variáveis de ambiente
+Preencha o arquivo local. Acrescente `DATABASE_URL`, que não consta no modelo atual.
 
-Crie um arquivo `.env` na raiz do projeto. Use `.env.example` como referência:
+| Variável | Uso |
+|---|---|
+| `DISCORD_TOKEN` | Token privado do bot. |
+| `APPLICATION_ID` | ID da aplicação usado por scripts auxiliares. |
+| `GUILD_ID` | ID do servidor do Colégio. |
+| `DATABASE_URL` | Conexão PostgreSQL do Supabase. |
+| `PORT` | Porta HTTP, com padrão 10000. |
+| `RENDER_GIT_COMMIT` | Preenchida pelo Render para identificar o commit publicado. |
 
-```env
-DISCORD_TOKEN=token_do_bot
-APPLICATION_ID=id_da_aplicacao
-GUILD_ID=id_do_servidor
-DATABASE_URL=postgresql://usuario:senha@host:5432/banco
-PORT=10000
+Nunca versione credenciais ou o arquivo `.env`. [db.js](db.js) usa [supabase-ca.crt](supabase-ca.crt) para validar TLS. Antes de usar outro banco, revise o certificado e os papéis PostgreSQL `anon` e `authenticated` referenciados nas migrações.
+
+### Banco de dados e inicialização
+
+Para preparar o esquema inicial e gravar a configuração do servidor, execute `node migrate.js`. Na inicialização, os módulos também aplicam as respectivas migrações. A conexão deve permitir criar os objetos necessários.
+
+| Módulo | Responsabilidade e persistência |
+|---|---|
+| [index.js](index.js) | Cliente Discord, comandos de cargos e limpeza, menu de escolas e saúde HTTP. |
+| [exclusive-roles.js](exclusive-roles.js) | Compatibilidade acadêmica e restauração de cargos em `corvo_suspended_roles`. |
+| [language.js](language.js) e [language.sql](language.sql) | Preferências em `public.corvo_idiomas`, IDs dos cargos e painel em `public.corvo_idiomas_config`. |
+| [i18n](i18n/index.js) | Catálogos [pt-BR](i18n/locales/pt-BR.json) e [es](i18n/locales/es.json). Chaves ausentes geram aviso e usam português como alternativa. |
+| [registration.js](registration.js) e [registration.sql](registration.sql) | Fichas e etapas em `corvo.characters`, canais e painel em `corvo.registration_config`. |
+| [agenda.js](agenda.js) e [agenda.sql](agenda.sql) | Aulas, fila de avisos e painéis em `corvo_aulas`, `corvo_avisos` e `corvo_painel`. |
+| [calendar.js](calendar.js) | Calendário semanal calculado com os mesmos registros da agenda. |
+| [character-lifecycle.js](character-lifecycle.js) e [SQL](character-lifecycle.sql) | Vínculos e limpeza recuperável em `corvo.character_sessions` e `corvo.character_cleanup`. |
+| [permanent-death.js](permanent-death.js) e [staff-actions.js](staff-actions.js) | Confirmação, autorização e histórico independente em `public.corvo_pd`. |
+| [announcements.js](announcements.js) e [SQL](announcements.sql) | Canais e entregas em `public.corvo_canais_avisos` e `public.corvo_comunicados`. |
+
+Execute `npm start` para iniciar o bot. **Evite uma segunda instância com o token de produção enquanto o Render estiver ativo.** A inicialização pode registrar comandos, publicar painéis e sincronizar cargos reais. Para usar outro servidor, revise os IDs e as verificações de servidor em todos os módulos antes de iniciar. Trocar apenas `GUILD_ID` é insuficiente.
+
+## Testes
+
+```powershell
+npm.cmd test
 ```
 
-`DATABASE_URL` é necessário para a conexão com PostgreSQL e para salvar os cargos durante suspensões. O arquivo `db.js` utiliza o certificado `supabase-ca.crt` para validar a conexão TLS; se usar outro provedor PostgreSQL, ajuste essa configuração de certificado de acordo com o provedor.
+A suíte verifica sintaxe, compatibilidade de cargos, agenda, calendário, registro, idiomas, saídas, PD e avisos. Sem `AGENDA_TEST_DB`, os testes de integração com PostgreSQL são ignorados. Para executar a suíte completa, use um banco de testes com permissão para criar esquemas e com os papéis `anon` e `authenticated`. Exemplo em uma sessão PowerShell com a conexão de teste já definida em `TEST_DATABASE_URL`.
 
-**Nunca publique o `.env`, tokens, senhas ou credenciais.** O `.gitignore` já exclui arquivos `.env`.
-
-### 3. Preparar o banco de dados
-
-O esquema principal está em `schema.sql`. Para aplicá-lo e registrar a configuração inicial do servidor:
-
-```bash
-node migrate.js
+```powershell
+$env:AGENDA_TEST_DB = $env:TEST_DATABASE_URL
+npm.cmd test
 ```
 
-O bot também cria a tabela `corvo_suspended_roles` durante a inicialização, usada para guardar e restaurar os cargos de membros suspensos.
+As integrações usam esquemas isolados e desfazem as transações. Confira o total de testes ignorados. Mudanças nos fluxos do Discord também exigem validação com uma conta de teste.
 
-### 4. Iniciar o bot
+## GitHub Actions e Render
 
-```bash
-npm start
+1. [Corvo CI](.github/workflows/ci.yml) executa os testes em Node.js 24 e PostgreSQL 16 em pull requests, envios para `main` e execuções manuais.
+2. O Render publica automaticamente a partir de `main`. O deploy pode começar antes do término dos testes.
+3. [Conferir versão no Render](.github/workflows/render.yml) roda após o sucesso da CI de um envio para `main` ou por acionamento manual. Confere o commit esperado e os indicadores dos módulos no [endpoint de saúde](https://corvo-de-winterhold.onrender.com/health).
+
+```powershell
+Invoke-RestMethod https://corvo-de-winterhold.onrender.com/health
 ```
 
-O bot registra os comandos de servidor ao conectar-se ao Discord. O endpoint de saúde fica disponível em:
+HTTP 200 indica conexão com Discord, registro dos comandos principais e resposta do banco. HTTP 503 indica serviço degradado. Para validar a publicação, confira também `agenda`, `calendar`, `registration`, `languages` e `announcements`. Todos devem estar ativos. O campo `build` identifica a versão do código e `commit` mostra os sete primeiros caracteres da revisão em execução.
 
-```text
-http://localhost:10000/health
-```
+## Licença
 
-A porta pode ser alterada pela variável `PORT`.
-
-## ☁️ Deploy
-
-O repositório contém `blueprint.json` para configuração de serviço gerenciado. Configure no ambiente de hospedagem as mesmas variáveis do `.env` (`DISCORD_TOKEN`, `APPLICATION_ID`, `GUILD_ID` e `DATABASE_URL`; `PORT` normalmente é fornecida pela plataforma).
-
-Comando de inicialização:
-
-```bash
-npm start
-```
-
-O serviço deve manter o processo Node.js ativo e permitir conexões de saída para Discord e PostgreSQL. Configure o monitoramento HTTP para `/health`. A resposta `200` indica que o cliente Discord está pronto, os comandos foram registrados e o banco respondeu; `503` indica estado degradado.
-
-## 🔐 Intents e permissões do bot
-
-O código utiliza os intents `Guilds` e `GuildMembers`. Habilite o **Server Members Intent** nas configurações da aplicação do Discord.
-
-Conceda ao bot apenas as permissões necessárias para as funções habilitadas, incluindo:
-
-- Ver canais e ler histórico de mensagens.
-- Enviar mensagens e incorporar links.
-- Gerenciar cargos (e mantenha o cargo do bot acima dos cargos que ele precisa atribuir/remover).
-- Gerenciar mensagens nos canais em que `/clear` será utilizado.
-
-As permissões de acesso aos canais também dependem das configurações de overwrites do servidor.
-
-## 🧪 Testes e validação
-
-```bash
-npm test
-node exclusive-roles.test.js
-```
-
-O script `npm test` atualmente valida a sintaxe de `index.js`. O teste `exclusive-roles.test.js` verifica cenários selecionados de compatibilidade de Visitante/Ouvinte. Esses testes não substituem testes funcionais no servidor Discord.
-
-## 📁 Estrutura principal
-
-```text
-.
-├── index.js                 # Cliente Discord, comandos e eventos
-├── exclusive-roles.js       # Regras automáticas de cargos e suspensão
-├── exclusive-roles.test.js  # Testes das regras de compatibilidade
-├── db.js                    # Pool PostgreSQL e conexão TLS
-├── schema.sql               # Esquema do banco de dados
-├── migrate.js               # Aplicação do esquema inicial
-├── blueprint.json           # Configuração de deploy
-├── .env.example             # Exemplo de variáveis de ambiente
-└── supabase-ca.crt          # Certificado CA usado na conexão PostgreSQL
-```
-
-## ⚠️ Observações de manutenção
-
-- Os IDs de cargos e canais estão definidos diretamente no código. Ao mudar a estrutura do Discord, revise `index.js` e `exclusive-roles.js`.
-- O menu de escolas está associado ao ID de canal configurado no código.
-- A tabela de permissões de `/cargo` é definida no próprio `index.js`; atualize-a quando a política hierárquica mudar.
-- A hierarquia acadêmica de referência é: **Estudante → Pesquisador → Professor → Conselheiro → Arquimago**. Staff possui autoridade administrativa separada.
-- O projeto não deve ser considerado um sistema de autorização multi-servidor sem antes remover ou parametrizar os IDs específicos do Colégio.
-
-## 📄 Licença
-
-O `package.json` declara atualmente a licença `ISC`. Consulte e mantenha os termos de distribuição desejados antes de publicar ou redistribuir o projeto.
+O [package.json](package.json) declara a licença ISC.

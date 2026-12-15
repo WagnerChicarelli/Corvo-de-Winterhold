@@ -2,7 +2,7 @@ const {t,both,run,command:translateCommand}=require('./i18n');
 require('dotenv').config({quiet:true});
 const http=require('node:http');
 const {Client,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261214.15';
+const BUILD_NUMBER='20261215.1';
 const GIT_COMMIT=(process.env.RENDER_GIT_COMMIT||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
@@ -12,10 +12,13 @@ try{pool=require('./db');}catch(e){console.error('Database configuration unavail
 require('./exclusive-roles').install(client,guildId,pool); // Academic hierarchy, degree, school and suspension rules
 const languages=require('./language');
 const languageReady=languages.install(client,guildId,pool);
+require('./character-lifecycle').install(client,guildId,pool);
+require('./permanent-death').install(client,guildId,pool);
+const announcementsReady=require('./announcements').install(client,guildId,pool);
 const registrationReady=require('./registration').install(client,guildId,pool);
 const agendaReady=require('./agenda').install(client,guildId,pool);
 async function checkDb(){if(!pool||checking)return;checking=true;try{await pool.query({text:'SELECT 1',query_timeout:5000});if(!dbReady)console.log('Database connected');dbReady=true;}catch(e){dbReady=false;console.error('Database check failed:',e.code||e.name);}finally{checking=false;}}
-const server=http.createServer((req,res)=>{if(req.url!=='/health'&&req.url!=='/'){res.writeHead(404);return res.end();}const discord=client.isReady()&&registered;const healthy=discord&&dbReady;res.writeHead(healthy?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({status:healthy?'ok':'degraded',discord,database:dbReady,agenda:agendaReady(),calendar:agendaReady.calendar(),registration:registrationReady(),languages:languageReady(),build:BUILD_NUMBER,commit:GIT_COMMIT}));});
+const server=http.createServer((req,res)=>{if(req.url!=='/health'&&req.url!=='/'){res.writeHead(404);return res.end();}const discord=client.isReady()&&registered;const healthy=discord&&dbReady;res.writeHead(healthy?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({status:healthy?'ok':'degraded',discord,database:dbReady,agenda:agendaReady(),calendar:agendaReady.calendar(),registration:registrationReady(),languages:languageReady(),announcements:announcementsReady(),build:BUILD_NUMBER,commit:GIT_COMMIT}));});
 server.listen(Number(process.env.PORT||10000),'0.0.0.0',()=>console.log('HTTP listening'));
 server.on('error',e=>{console.error('HTTP error:',e.code||e.name);process.exit(1);});
 const ROLE_IDS={STAFF:'1581897774822068396',ARCH:'1581897775904202862',COUNCIL:'1581897777217019964',PROFESSOR:'1581897781981741157',RESEARCHER:'1581897783558803468',STUDENT:'1581897785140314243',LISTENER:'1581897785869869119',VISITOR:'1581897788101361774',NOVICE:'1581897806212370442',APPRENTICE:'1581897805247553606',ADEPT:'1581897801988702348',SPECIALIST:'1581897798515687586',MASTER:'1581897792643932211',DESTRUCTION:'1581897807164350544',CONJURATION:'1581897808120778803',RESTORATION:'1581897808703787222',ILLUSION:'1581897812596101120',ALTERATION:'1581897813296681152'};

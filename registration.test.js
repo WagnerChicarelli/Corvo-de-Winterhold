@@ -43,8 +43,8 @@ test('persistência e recuperação sem duplicar registro, apelido ou publicaç�
  try{
   await conn.query('BEGIN');
   const schema='test_registry_'+process.pid;
-  const db={query:(sql,args)=>conn.query(sql.replace(/\bcorvo\b/g,schema),args)};
-  await r.migrate(db);await r.migrate(db);
+  const db={query:(sql,args)=>conn.query(sql.replace(/\bcorvo\b/g,schema).replaceAll('public.',schema+'.'),args)};
+  await r.migrate(db);await r.migrate(db);await require('./character-lifecycle').migrate(db);
   const save=(values,step)=>r.save(db,'guild','user',values,step);
   const get=()=>r.get(db,'guild','user');
   await save(data,1);assert.equal((await get()).stage,'draft');

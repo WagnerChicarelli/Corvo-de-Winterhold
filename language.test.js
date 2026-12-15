@@ -104,7 +104,8 @@ test('escolha e recuperação da preferência no PostgreSQL',{skip:!process.env.
   assert.deepEqual([...m.roles.cache.keys()],['student','es']);
   m.roles.cache.delete('es');m.joinedTimestamp++;
   await lang.reconcile(db,m,ids);
-  assert.ok(m.roles.cache.has('es'));
+  assert.ok(!m.roles.cache.has('es'));
+  await lang.choose(db,m,ids,'es',m.id);
   m.roles.cache.delete('es');
   await lang.reconcile(db,m,ids,async()=>({admin:false}));
   assert.ok(m.roles.cache.has('es'));

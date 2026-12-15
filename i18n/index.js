@@ -21,7 +21,7 @@ function command(builder){
  function visit(obj){
   const key=Object.keys(catalogs['pt-BR']).find(k=>catalogs['pt-BR'][k]===obj.description);
   if(!key)throw Error('Missing command description '+obj.name);
-  const name=({cargo:'rol',adicionar:'añadir',remover:'quitar',membro:'miembro',clear:'limpiar',corvo:'cuervo',pendentes:'pendientes'})[obj.name]||obj.name;
+  const name=({aviso:'aviso',jogador:'jugador',motivo:'motivo',cargo:'rol',adicionar:'añadir',remover:'quitar',membro:'miembro',clear:'limpiar',corvo:'cuervo',pendentes:'pendientes'})[obj.name]||obj.name;
   obj.name_localizations={'pt-BR':obj.name,'es-ES':name,'es-419':name};
   const es=t(key,{},'es');
   obj.description_localizations={'pt-BR':obj.description,'es-ES':es,'es-419':es};
