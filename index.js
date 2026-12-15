@@ -1,11 +1,11 @@
 require('dotenv').config({quiet:true});
 const http=require('node:http');
-const {Client,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261214.12';
+const {Client,GatewayIntentBits,Partials,Events,SlashCommandBuilder}=require('discord.js');
+const BUILD_NUMBER='20261214.13';
 const GIT_COMMIT=(process.env.RENDER_GIT_COMMIT||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
-const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers]});
+const client=new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMembers,GatewayIntentBits.DirectMessages],partials:[Partials.Channel]});
 let pool,dbReady=false,registered=false,checking=false;
 try{pool=require('./db');}catch(e){console.error('Database configuration unavailable:',e.code||e.name);}
 require('./exclusive-roles').install(client,guildId,pool); // Academic hierarchy, degree, school and suspension rules

@@ -45,6 +45,7 @@ test('persistência e recuperação sem duplicar registro, apelido ou publicaç�
   const schema='test_registry_'+process.pid;
   const db={query:(sql,args)=>conn.query(sql.replace(/\bcorvo\b/g,schema),args)};
   await r.migrate(db);await r.migrate(db);
+  await exerciseDM(db);
   const save=(values,step)=>r.save(db,'guild','user',values,step);
   const get=()=>r.get(db,'guild','user');
   await save(data,1);assert.equal((await get()).stage,'draft');
@@ -74,3 +75,36 @@ test('persistência e recuperação sem duplicar registro, apelido ou publicaç�
   assert.ok(m.roles.cache.has(a.SUSPENDED));assert.ok(!m.roles.cache.has('role'));
  }finally{await conn.query('ROLLBACK');conn.release();await pool.end();}
 });
+
+async function exerciseDM(db){
+ const dm=require('./registration-dm');
+ const m=member('testDM');
+ m.guild={id:'guild'};m.joinedTimestamp=1000;
+ const sent=[];
+ m.send=async o=>sent.push(o.content);
+ const options={fields:r.fields,validate:r.validateFields,Invalid:r.Invalid,save:r.save,pending:r.pending,
+  withUser:async(id,fn)=>fn(db,m,await r.get(db,'guild',m.id)),
+  finish:async(db,m,cfg,record)=>{assert.deepEqual(record.data,data);record.stage='done';},
+  config:()=>({}),log:e=>{throw e;}};
+ let bot=dm.create(options);
+ m.user.bot=true;await bot.run(m.id,'join');m.user.bot=false;
+ m.roles.cache.set(a.STAFF,{});await bot.run(m.id,'join');m.roles.cache.clear();
+ assert.equal(sent.length,0);
+ await bot.run(m.id,'join');await bot.run(m.id,'join');
+ assert.equal(sent.length,1);assert.match(sent[0],/1\/6/);
+ let seq=0;
+ const reply=content=>bot.receive({content,id:String(++seq),author:{id:m.id},channel:{type:1}});
+ await reply(data.nome);await reply(data.raca);await reply('zero');
+ assert.match(sent.at(-1),/3\/6/);
+ bot=dm.create(options);
+ await reply('registro');assert.match(sent.at(-1),/3\/6/);
+ await reply(data.idade);await reply(data.cidadania);await reply(data.faccao);await reply('Outra');
+ await reply('voltar');await reply(data.profissao);assert.match(sent.at(-1),/confirmar/);
+ assert.ok(!await r.get(db,'guild',m.id));
+ await reply('confirmar');assert.match(sent.at(-1),/concluído/);
+ assert.deepEqual((await r.get(db,'guild',m.id)).data,data);
+ m.id='blocked';let count=0;
+ m.send=async()=>{count++;throw Object.assign(Error('blocked'),{code:50007})};
+ await assert.rejects(bot.run(m.id,'join'),{code:50007});
+ await bot.run(m.id,'join');assert.equal(count,1);
+}

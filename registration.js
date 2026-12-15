@@ -95,8 +95,8 @@ const fields=[
 const nickname=data=>data.nome+' | '+data.raca;
 function panel(){
  return {allowedMentions:quiet,embeds:[{title:'📜 Registro de personagem',color:0x5865f2,
- description:'Antes de entrar no Colégio, registre seu personagem. O cadastro é obrigatório para todos, exceto a Staff. Quem já faz parte do Colégio mantém seus cargos.\n\n**1 · Identidade** — nome, raça e idade.\n**2 · Vínculos** — cidadania, facção/clã/corte e profissão. Todos os campos são obrigatórios.\n\nUse apenas dados fictícios. Seu apelido ficará visível como **Nome | Raça**. A Staff, o Conselho e o Arquimago poderão ler a ficha. Para continuar um cadastro interrompido, use o mesmo botão.'}],
- components:row(button('start','Registrar ou continuar'))};
+ description:'Antes de entrar no Colégio, registre seu personagem. O cadastro é obrigatório para todos, exceto a Staff. Quem já faz parte do Colégio mantém seus cargos.\n\n**1 · Identidade** — nome, raça e idade.\n**2 · Vínculos** — cidadania, facção/clã/corte e profissão. Todos os campos são obrigatórios.\n\nUse apenas dados fictícios. Seu apelido ficará visível como **Nome | Raça**. A Staff, o Conselho e o Arquimago poderão ler a ficha. Escolha uma opção abaixo. Por DM, responda em texto ou escreva **registro** ao Corvo para continuar.'}],
+ components:row(button('dm','Responder por DM'),button('start','Usar formulário'))};
 }
 function modal(step,data={}){
  return {title:step===1?'1 de 2 · Identidade':'2 de 2 · Vínculos',custom_id:'reg:save:'+step,
@@ -104,16 +104,17 @@ function modal(step,data={}){
   type:4,style:max>100?2:1,custom_id:id,required:true,min_length:id==='idade'?1:2,max_length:max,value:data[id]||''}}))};
 }
 class Invalid extends Error{}
-function validate(data,step){
+function validate(data,step){return validateFields(data,step*3);}
+function validateFields(data,count){
  const clean={};
- for(const [id,label,max] of fields.slice(0,step*3)){
+ for(const [id,label,max] of fields.slice(0,count)){
   const value=String(data[id]??'').trim().replace(/\s+/gu,' ');
   if(value.length>max||!/[\p{L}\p{N}]/u.test(value)||/[<>@\p{Cc}\p{Cf}]/u.test(value)||
     (id==='idade'?!/^[1-9]\d{0,5}$/.test(value):value.length<2||!/[\p{L}]/u.test(value)))
    throw new Invalid('Confira o campo “'+label+'”. '+(id==='idade'?'Use anos inteiros positivos.':'Use texto sem menções.'));
   clean[id]=value;
  }
- if(nickname(clean).length>32||nickname(clean).split('|').length!==2)
+ if(clean.nome.includes('|')||clean.raca?.includes('|')||(clean.raca&&nickname(clean).length>32))
   throw new Invalid('Nome e raça devem somar até 29 caracteres. Não use a barra vertical.');
  return clean;
 }
@@ -138,9 +139,11 @@ async function setup(guild,pool){
   if(cfg?.panel_id)try{msg=await entry.messages.fetch({message:cfg.panel_id,force:true});}catch(e){if(e.code!==10008)throw e;}
   if(!msg)msg=await findMessage(entry,m=>m.components[0]?.components[0]?.customId==='reg:start');
   if(!msg)msg=await entry.send({...panel(),flags:MessageFlags.SuppressNotifications});
+  else if(msg.embeds[0]?.description!==panel().embeds[0].description)await msg.edit(panel());
   if(!msg.pinned)await msg.pin('Pré-entrada do Colégio').catch(e=>console.error('Registro: fixação',e.code));
   await db.query('INSERT INTO corvo.registration_config(guild_id,role_id,entry_id,archive_id,panel_id,council_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(guild_id) DO UPDATE SET role_id=excluded.role_id,entry_id=excluded.entry_id,archive_id=excluded.archive_id,panel_id=excluded.panel_id,council_id=excluded.council_id',[guild.id,role.id,entry.id,archive.id,msg.id,council.id]);
-  return {role:role.id,archive:archive.id,council:council.id,panel:msg.id};
+  const {rows:[state]}=await db.query('SELECT dm_since FROM corvo.registration_config WHERE guild_id=$1',[guild.id]);
+  return {since:+state.dm_since,role:role.id,archive:archive.id,council:council.id,panel:msg.id};
  });
 }
 async function get(db,g,u){
@@ -192,6 +195,9 @@ function install(client,g,pool){
   const record=await get(db,g,u);
   return fn(db,member,record);
  });
+ const dm=require('./registration-dm').create({fields,validate:validateFields,Invalid,save,finish,pending,withUser,config:()=>cfg,log});
+ client.on('messageCreate',dm.receive);
+ const welcome=m=>dm.run(m.id,'join').catch(e=>{if(e.code!==50007)log(e);});
  async function sync(m){
   if(!cfg||m.guild.id!==g||m.user.bot)return;
   await withUser(m.id,async(db,fresh,record)=>{
@@ -213,8 +219,11 @@ function install(client,g,pool){
     await guild().commands.create(command.toJSON());
    }
    const {members,records}=await roster(guild(),pool);
+   const sessions=await pool.query('SELECT user_id,joined_at FROM corvo.registration_dm WHERE guild_id=$1',[g]);
+   const greeted=new Map(sessions.rows.map(x=>[x.user_id,Number(x.joined_at)]));
    for(const m of members){
     const record=records.get(m.id);
+    if(m.joinedTimestamp>=cfg.since&&greeted.get(m.id)!==m.joinedTimestamp&&pending(m,record)&&(!record||record.stage==='draft'))await welcome(m);
     if(!m.user.bot&&(pending(m,record)!==m.roles.cache.has(cfg.role)||
       (record&&!['draft','done'].includes(record.stage))))await sync(m).catch(log);
    }
@@ -225,7 +234,11 @@ function install(client,g,pool){
  client.once('clientReady',scan);
  setInterval(scan,60000).unref();
  const update=m=>sync(m).catch(log);
- client.on('guildMemberAdd',update);
+ client.on('guildMemberAdd',m=>{
+  if(m.guild.id!==g||m.user.bot)return;
+  update(m);
+  if(cfg)void welcome(m);
+ });
  client.on('guildMemberAvailable',update);
  client.on('guildMemberUpdate',(old,m)=>{
   if(cfg&&[STAFF,cfg.role].some(id=>old.roles.cache.has(id)!==m.roles.cache.has(id)))update(m);
@@ -240,7 +253,15 @@ function install(client,g,pool){
    return i.editReply(report(await roster(guild(),pool),Number(part)));
   }
   if(i.channelId!==ENTRY||i.user.bot)return;
-  if(i.isButton()&&action==='start'&&i.message.id!==cfg.panel)return;
+  if(i.isButton()&&['start','dm'].includes(action)&&i.message.id!==cfg.panel)return;
+  if(i.isButton()&&action==='dm'){
+   await i.deferReply(privateReply);
+   try{await dm.run(i.user.id,'manual');return i.editReply('Confira a conversa privada com o Corvo.');}
+   catch(e){
+    if(e.code!==50007)throw e;
+    return i.editReply('Não consegui enviar uma DM. Use o botão “Usar formulário” ou permita mensagens privadas do servidor.');
+   }
+  }
   if(i.isButton()&&action!=='retry'){
    const record=await get(pool,g,i.user.id);
    if(record?.stage==='done')return i.reply({...privateReply,content:'Seu registro já está concluído.'});
@@ -281,4 +302,4 @@ function install(client,g,pool){
  });
  return ()=>ready;
 }
-module.exports={install,validate,report,pending,modal,save,get,finish,migrate,mark,roster,command,setup,locked};
+module.exports={fields,validateFields,Invalid,install,validate,report,pending,modal,save,get,finish,migrate,mark,roster,command,setup,locked};

@@ -14,3 +14,12 @@ ALTER TABLE corvo.registration_config ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON corvo.characters,corvo.registration_config FROM PUBLIC, anon, authenticated;
 ALTER TABLE corvo.registration_config ADD COLUMN IF NOT EXISTS council_id text;
 ALTER TABLE corvo.characters ADD COLUMN IF NOT EXISTS council_message_id text;
+
+CREATE TABLE IF NOT EXISTS corvo.registration_dm (
+ guild_id text NOT NULL, user_id text NOT NULL, joined_at bigint,
+ answers jsonb NOT NULL DEFAULT '{}', last_id bigint NOT NULL DEFAULT 0,
+ active boolean NOT NULL DEFAULT false, PRIMARY KEY(guild_id,user_id)
+);
+ALTER TABLE corvo.registration_dm ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON corvo.registration_dm FROM PUBLIC, anon, authenticated;
+ALTER TABLE corvo.registration_config ADD COLUMN IF NOT EXISTS dm_since timestamptz DEFAULT now();
