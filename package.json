@@ -4,7 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --check index.js && node exclusive-roles.test.js && node base-role-rules.test.js && node --test agenda.test.js calendar.test.js registration.test.js language.test.js staff-actions.test.js character-lifecycle.test.js member-audit.test.js",
+    "test": "node --check index.js && node exclusive-roles.test.js && node base-role-rules.test.js && node --test agenda.test.js calendar.test.js registration.test.js language.test.js staff-actions.test.js character-lifecycle.test.js member-audit.test.js pre-entry.test.js",
     "start": "node index.js"
   },
   "keywords": [],

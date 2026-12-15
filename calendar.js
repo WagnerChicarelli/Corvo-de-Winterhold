@@ -56,8 +56,11 @@ async function publish(rest,guild,bot,db,body){
  const channels=await rest.get(Routes.guildChannels(guild));
  const parent=channels.find(c=>c.id===category&&c.type===4);
  if(!parent)throw Error('Categoria ausente');
- const overwrites=permissions({...parent,guild_id:guild},bot);
+ let overwrites=permissions({...parent,guild_id:guild},bot);
  let ch=channels.find(c=>c.parent_id===category&&c.name===name&&c.type===0);
+ // Keep individual access rules independent from category defaults.
+ if(ch)overwrites=overwrites.filter(o=>o.type===0||o.id===bot)
+  .concat(ch.permission_overwrites.filter(o=>o.type===1&&o.id!==bot));
  const same=list=>JSON.stringify(list.map(o=>[o.id,o.type,o.allow,o.deny]).sort());
  if(!ch)ch=await rest.post(Routes.guildChannels(guild),{body:{name,type:0,parent_id:category,permission_overwrites:overwrites}});
  else if(same(ch.permission_overwrites)!==same(overwrites))

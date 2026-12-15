@@ -11,8 +11,8 @@ const migrate=db=>db.query(readFileSync(__dirname+'/language.sql','utf8'));
 const quiet={parse:[]};
 const selectId='winterhold:language';
 function panel(){
- return {allowedMentions:quiet,embeds:[{title:both('language.title'),color:0x5865f2,
-  description:both('language.intro',{},'\n\n')}],components:[{type:1,components:[{type:3,custom_id:selectId,
+ return {allowedMentions:quiet,embeds:[{title:'🌐 '+both('language.question'),color:0x5865f2,
+  description:both('language.prompt',{},'\n\n')}],components:[{type:1,components:[{type:3,custom_id:selectId,
   placeholder:both('language.select'),options:locales.map(value=>({label:t('language.name',{},value),value}))}]}]};
 }
 function schoolPanel(){
@@ -65,6 +65,8 @@ async function ensurePanel(channel,id,old){
   if(first?.author.id===channel.client.user.id&&contains(first,'reg:start'))msg=await first.edit(panel());
  }
  if(!msg)msg=await channel.send({...panel(),flags:MessageFlags.SuppressNotifications});
+ if(msg.edit&&(msg.embeds?.[0]?.title!==panel().embeds[0].title||msg.embeds?.[0]?.description!==panel().embeds[0].description))
+  await msg.edit(panel());
  if(!msg.pinned)await msg.pin();
  return msg.id;
 }
@@ -139,6 +141,7 @@ async function reconcile(db,m,ids,audit=auditChange){
  const record=await preference(db,m.guild.id,m.id);
  const actual=held(m,ids),desired=record?.locale||null;
  if(record&&Number(record.entrada)!==m.joinedTimestamp)return;
+ if(!record&&actual.length===1)return choose(db,m,ids,actual[0],m.id);
  if(record&&record.pendente)
   return apply(db,m,ids,desired);
  if(actual.join()===(desired||''))return;
@@ -229,7 +232,7 @@ function install(client,g,pool){
    return i.editReply(t('language.changed',{},i.values[0]));
   }
   const pref=await preference(pool,g,i.user.id);
-  const restricted=['pd','aviso'].includes(i.commandName)||/^(pd|aviso):/.test(i.customId||'');
+  const restricted=i.commandName==='pd'||i.customId?.startsWith('pd:');
   if(restricted&&!require('./staff-actions').authorized(i.member)){
    require('./staff-actions').revoke(i.user.id);
    const content=pref?.locale?t('staff.denied',{},pref.locale):both('staff.denied',{},'\n');

@@ -41,6 +41,7 @@ function panel(data,visitor){
 }
 async function visitorStatus(m){
  try{
+  await require('./pre-entry').joins.get(m);
   const fresh=await m.guild.members.fetch({user:m.id,force:true});
   if(m.joinedTimestamp!=null&&fresh.joinedTimestamp!==m.joinedTimestamp)return missing;
   if(fresh.roles.cache.has(VISITOR))return 'Já atribuído';

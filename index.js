@@ -2,7 +2,7 @@ const {t,both,run,command:translateCommand}=require('./i18n');
 require('dotenv').config({quiet:true});
 const http=require('node:http');
 const {Client,Partials,GatewayIntentBits,Events,SlashCommandBuilder}=require('discord.js');
-const BUILD_NUMBER='20261215.3';
+const BUILD_NUMBER='20261215.4';
 const GIT_COMMIT=(process.env.RAILWAY_GIT_COMMIT_SHA||'local').slice(0,7);
 const token=process.env.DISCORD_TOKEN,guildId=process.env.GUILD_ID;
 if(!token||!guildId){console.error('Missing Discord configuration');process.exit(1);}
@@ -12,11 +12,11 @@ try{pool=require('./db');}catch(e){console.error('Database configuration unavail
 require('./exclusive-roles').install(client,guildId,pool); // Academic hierarchy, degree, school and suspension rules
 const languages=require('./language');
 const languageReady=languages.install(client,guildId,pool);
-require('./member-audit').install(client,guildId);
-require('./character-lifecycle').install(client,guildId,pool);
 require('./permanent-death').install(client,guildId,pool);
 const announcementsReady=require('./announcements').install(client,guildId,pool);
 const registrationReady=require('./registration').install(client,guildId,pool);
+require('./member-audit').install(client,guildId);
+require('./character-lifecycle').install(client,guildId,pool);
 const agendaReady=require('./agenda').install(client,guildId,pool);
 async function checkDb(){if(!pool||checking)return;checking=true;try{await pool.query({text:'SELECT 1',query_timeout:5000});if(!dbReady)console.log('Database connected');dbReady=true;}catch(e){dbReady=false;console.error('Database check failed:',e.code||e.name);}finally{checking=false;}}
 const server=http.createServer((req,res)=>{if(req.url!=='/health'&&req.url!=='/'){res.writeHead(404);return res.end();}const discord=client.isReady()&&registered;const healthy=discord&&dbReady;res.writeHead(healthy?200:503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({status:healthy?'ok':'degraded',discord,database:dbReady,agenda:agendaReady(),calendar:agendaReady.calendar(),registration:registrationReady(),languages:languageReady(),announcements:announcementsReady(),build:BUILD_NUMBER,commit:GIT_COMMIT}));});

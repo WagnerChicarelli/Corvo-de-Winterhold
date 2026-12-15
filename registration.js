@@ -3,6 +3,7 @@ const {t,both,run,command:translateCommand}=require('./i18n');
 const {SlashCommandBuilder,PermissionFlagsBits:P,ChannelType,escapeMarkdown,MessageFlags}=require('discord.js');
 const {readFileSync}=require('node:fs');
 const {STAFF}=require('./exclusive-roles');
+const gate=require('./pre-entry');
 const life=require('./character-lifecycle');
 const ROLE='📋・Registro Pendente', ADMIN='1581897920117219478';
 const quiet={parse:[]},privateReply={flags:MessageFlags.Ephemeral,allowedMentions:quiet};
@@ -151,6 +152,7 @@ async function setup(guild,pool){
   if(role.name!==ROLE||role.permissions.bitfield!==0n||role.mentionable||role.hoist||!role.editable)throw Error('Cargo de registro inválido');
   const entry=channels.get(ENTRY);
   if(!entry||entry.type!==0)throw Error('Canal de entrada indisponível');
+  if(entry.name!=='📜・registro-de-personagem')await entry.setName('📜・registro-de-personagem');
   const archive=await archiveChannel(guild,channels,cfg?.archive_id,false);
   const council=await archiveChannel(guild,channels,cfg?.council_id,true);
   const language=await require('./language').setup(guild,db,cfg?.panel_id);
@@ -167,9 +169,10 @@ async function setup(guild,pool){
 async function get(db,g,u){
  return (await db.query('SELECT * FROM corvo.characters WHERE guild_id=$1 AND user_id=$2',[g,u])).rows[0];
 }
-async function mark(m,role,needed){
+async function mark(m,role,needed,db){
  if(m.roles.cache.has(role)!==needed)
   await m.roles[needed?'add':'remove'](role,'Corvo: registro de personagem');
+ if(db)await gate.member(db,m,needed);
 }
 async function finish(db,m,cfg,record){
  const key=[m.guild.id,m.id];
@@ -198,7 +201,7 @@ async function finish(db,m,cfg,record){
   }
  }
  if(record.stage==='published'){
-  await mark(m,cfg.role,false);
+  await mark(m,cfg.role,false,db);
   await db.query("UPDATE corvo.characters SET stage='done',updated_at=now() WHERE guild_id=$1 AND user_id=$2 AND stage='published'",key);
   record.stage='done';
  }
@@ -217,10 +220,10 @@ function install(client,g,pool){
  async function sync(m){
   if(!cfg||m.guild.id!==g||m.user.bot)return;
   await withUser(m.id,async(db,fresh,record)=>{
-   if(!record||['draft','done'].includes(record.stage))await mark(fresh,cfg.role,pending(fresh,record));
+   if(!record||['draft','done'].includes(record.stage))await mark(fresh,cfg.role,pending(fresh,record),db);
    else{
-    if(staff(fresh))await mark(fresh,cfg.role,false);
-    else if(record.stage!=='published')await mark(fresh,cfg.role,true);
+    if(staff(fresh))await mark(fresh,cfg.role,false,db);
+    else if(record.stage!=='published')await mark(fresh,cfg.role,true,db);
     await finish(db,fresh,cfg,record);
    }
   });
@@ -244,6 +247,7 @@ function install(client,g,pool){
     if(!m.user.bot&&(pending(m,record)!==m.roles.cache.has(cfg.role)||
       (record&&!['draft','done'].includes(record.stage))))await sync(m).catch(log);
    }
+   await gate.scan(pool,guild());
    ready=true;
   }catch(e){log(e);ready=false;cfg=null;}
   finally{busy=false;}
@@ -253,7 +257,7 @@ function install(client,g,pool){
  const update=m=>sync(m).catch(log);
  client.on('guildMemberAdd',m=>{
   if(m.guild.id!==g||m.user.bot)return;
-  update(m);
+  gate.joins.set(m,update(m));
  });
  client.on('guildMemberAvailable',update);
  client.on('guildMemberUpdate',(old,m)=>{
@@ -299,7 +303,7 @@ function install(client,g,pool){
    if(!record)return {content:t('registration.start')};
    if(record.stage==='draft')return {content:t('registration.preview')+nickname(record.data),
     components:row(button('next',t('registration.continue')),button('edit',t('registration.correct')))};
-   if(record.stage==='done')await mark(m,cfg.role,false);
+   if(record.stage==='done')await mark(m,cfg.role,false,db);
    else await finish(db,m,cfg,record);
    return {content:t('registration.success')};
   });

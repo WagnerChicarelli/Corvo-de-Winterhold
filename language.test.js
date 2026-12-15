@@ -69,7 +69,7 @@ test('painéis bilíngues, lembrete único e limites dos componentes',async()=>{
  assert.equal(notice.embeds.length,1);
  assert.match(view.embeds[0].description,/Segunda.*Lunes/);
  assert.match(lang.schoolPanel().embeds[0].title,/Escolha.*Elige/);
- assert.equal(lang.panel().embeds[0].title,'🌐 IDIOMA / IDIOMA');
+ assert.equal(lang.panel().embeds[0].title,'🌐 Qual é o seu idioma? / ¿Cuál es tu idioma?');
  function check(obj){
   if(!obj||typeof obj!=='object')return;
   for(const [k,v] of Object.entries(obj)){
@@ -93,7 +93,9 @@ test('escolha e recuperação da preferência no PostgreSQL',{skip:!process.env.
   await lang.migrate(db);await lang.migrate(db);
   const m=member(),read=()=>lang.preference(db,'guild','member');
   assert.ok(!lang.canInteract(await read(),m,ids));
-  await lang.choose(db,m,ids,'pt-BR',m.id);
+  m.roles.cache.set('pt',{});
+  await lang.reconcile(db,m,ids);
+  assert.equal((await read()).locale,'pt-BR');
   assert.ok(lang.canInteract(await read(),m,ids));
   const add=m.roles.add;
   m.roles.add=async()=>{throw Error('network');};
