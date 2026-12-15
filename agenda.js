@@ -1,21 +1,22 @@
 'use strict';
+const {t,both,run,command:translateCommand}=require('./i18n');
 const {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,LabelBuilder,
   TextInputBuilder,TextInputStyle,StringSelectMenuBuilder,MessageFlags,escapeMarkdown}=require('discord.js');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const PLAN='1581897848654536804';
 const schools={
- D:['🔥 Destruição','1581897884947849246','1581897807164350544'],
- C:['🌀 Conjuração','1581897887783067699','1581897808120778803'],
- R:['✨ Restauração','1581897891457400962','1581897808703787222'],
- I:['👁️ Ilusão','1581897895035015178','1581897812596101120'],
- A:['🌿 Alteração','1581897898940170362','1581897813296681152']
+ D:[t('agenda.school.D'),'1581897884947849246','1581897807164350544'],
+ C:[t('agenda.school.C'),'1581897887783067699','1581897808120778803'],
+ R:[t('agenda.school.R'),'1581897891457400962','1581897808703787222'],
+ I:[t('agenda.school.I'),'1581897895035015178','1581897812596101120'],
+ A:[t('agenda.school.A'),'1581897898940170362','1581897813296681152']
 };
 const managers=['1581897774822068396','1581897775904202862','1581897777217019964'];
 const professor='1581897781981741157', suspended='1581897789636354229';
 const prefix='agenda:';
 const quiet={parse:[]};
-const footer={text:'Colégio de Winterhold • Horário de Brasília'};
+const footer=()=>({text:t('agenda.footer')});
 class InputError extends Error {}
 function allowed(roles,actor,owner){
  return !roles.has(suspended)&&(managers.some(id=>roles.has(id))||
@@ -29,18 +30,19 @@ function parse(date,time,now=Date.now()){
  const iso=date.split('/').reverse().join('-')+'T'+time+':00-03:00';
  const start=new Date(iso);
  if(!Number.isFinite(+start)||format(start).join(' ')!==date+' '+time)
-   throw new InputError('Use uma data válida em DD/MM/AAAA e um horário em HH:MM.');
- if(+start<=now)throw new InputError('Escolha um horário futuro, no horário de Brasília.');
+   throw new InputError(t('agenda.dateError'));
+ if(+start<=now)throw new InputError(t('agenda.future'));
  return start;
 }
 function button(action,label,style=ButtonStyle.Secondary){
  return new ButtonBuilder().setCustomId(prefix+action).setLabel(label).setStyle(style);
 }
 const row=(...parts)=>new ActionRowBuilder().addComponents(...parts);
-function panel(){
- return {embeds:[{title:'📜 Agenda Acadêmica',color:0x5865f2,footer,
-  description:'Registre uma aula para avisar a escola de magia correspondente. Consulte a agenda para editar, remarcar ou cancelar uma aula.\n\nO Corvo envia um lembrete 30 minutos antes do início.'}],
-  components:[row(button('new','➕ Agendar aula',ButtonStyle.Primary),button('list:0','📅 Consultar agenda'))],
+function panel(){return run('both',publicPanel);}
+function publicPanel(){
+ return {embeds:[{title:t('agenda.title'),color:0x5865f2,footer:footer(),
+  description:both('agenda.intro',{},'\n\n')}],
+  components:[row(button('new',t('agenda.schedule'),ButtonStyle.Primary),button('list:0',t('agenda.consult')))],
   allowedMentions:quiet};
 }
 function form(a){
@@ -51,13 +53,13 @@ function form(a){
   if(value)input.setValue(value);
   return new LabelBuilder().setLabel(label).setTextInputComponent(input);
  }
- const menu=new StringSelectMenuBuilder().setCustomId('school').setPlaceholder('Escolha uma escola')
-  .addOptions(Object.entries(schools).map(([value,[label]])=>({label,value,default:value===a?.escola})));
- return new ModalBuilder().setTitle(a?'Editar aula':'Agendar aula')
+ const menu=new StringSelectMenuBuilder().setCustomId('school').setPlaceholder(t('agenda.choose'))
+  .addOptions(Object.entries(schools).map(([value])=>({label:t('agenda.school.'+value),value,default:value===a?.escola})));
+ return new ModalBuilder().setTitle(a?t('agenda.edit'):t('agenda.create'))
   .setCustomId(prefix+'save:'+(a?a.id+':'+a.versao:'0:0')).addLabelComponents(
-    field('theme','Tema da aula','Fundamentos da magia elemental',100,a?.tema),
-    new LabelBuilder().setLabel('Escola de magia').setStringSelectMenuComponent(menu),
-    field('day','Data','DD/MM/AAAA',10,date),field('time','Horário de Brasília','HH:MM',5,time));
+    field('theme',t('agenda.topic'),t('agenda.sample'),100,a?.tema),
+    new LabelBuilder().setLabel(t('agenda.school')).setStringSelectMenuComponent(menu),
+    field('day',t('agenda.date'),'DD/MM/AAAA',10,date),field('time',t('agenda.time'),'HH:MM',5,time));
 }
 async function transaction(pool,fn){
  const db=await pool.connect();
@@ -67,17 +69,17 @@ async function transaction(pool,fn){
 }
 async function current(db,guild,id,version,actor,roles,lock=false){
  const {rows:[a]}=await db.query('SELECT * FROM public.corvo_aulas WHERE guild_id=$1 AND id=$2 AND versao=$3 AND NOT cancelada AND inicio>now()'+(lock?' FOR UPDATE':''),[guild,id,version]);
- if(!a)throw new InputError('A aula mudou ou não está mais disponível. Consulte a agenda novamente.');
- if(!allowed(roles,actor,a.professor))throw new InputError('Somente o responsável, a Staff, o Arquimago ou o Conselho podem alterar esta aula.');
+ if(!a)throw new InputError(t('agenda.changed'));
+ if(!allowed(roles,actor,a.professor))throw new InputError(t('agenda.owner'));
  return a;
 }
 async function change(pool,{guild,id,version,actor,roles,data}){
- if(!allowed(roles,actor))throw new InputError('Sem permissão.');
+ if(!allowed(roles,actor))throw new InputError(t('agenda.denied'));
  return transaction(pool,async db=>{
   const old=id!=='0'?await current(db,guild,id,version,actor,roles,true):null;
-  if(!data&&!old)throw new InputError('Aula inválida.');
+  if(!data&&!old)throw new InputError(t('agenda.invalid'));
   if(data&&(!Object.hasOwn(schools,data.escola)||!data.tema.trim()||data.tema.length>100||!(+data.inicio>Date.now())))
-    throw new InputError('Verifique tema, escola e horário.');
+    throw new InputError(t('agenda.check'));
   const {tema,escola,inicio}=data||old;
   const args=[guild,actor,tema,escola,inicio];
   const result=old?await db.query(
@@ -96,13 +98,14 @@ async function change(pool,{guild,id,version,actor,roles,data}){
   return a;
  });
 }
-function notice(job){
- const a=job.dados,[name,,role]=schools[job.escola];
- const title={Cancelada:'❌ Aula cancelada',Agendada:'📖 Nova aula agendada',Atualizada:'📝 Aula atualizada',Lembrete:'⏰ Lembrete de aula'}[job.tipo];
+function notice(job){return run('both',()=>publicNotice(job));}
+function publicNotice(job){
+ const a=job.dados,[,,role]=schools[job.escola],name=both('agenda.school.'+job.escola);
+ const title={Cancelada:t('agenda.noticeCancelled'),Agendada:t('agenda.noticeNew'),Atualizada:t('agenda.noticeEdit'),Lembrete:t('agenda.reminder')}[job.tipo];
  return {content:'<@&'+role+'>',allowedMentions:{parse:[],roles:[role]},
   nonce:'aula-'+job.id,enforceNonce:true,
-  embeds:[{title,color:job.tipo==='Cancelada'?0xbe3b45:0x5865f2,footer,
-    description:'**'+escapeMarkdown(a.tema)+'**\n'+name+'\n'+format(a.inicio).join(' às ')+' • <t:'+Math.floor(+new Date(a.inicio)/1000)+':R>\nResponsável: <@'+a.professor+'>'}]};
+  embeds:[{title,color:job.tipo==='Cancelada'?0xbe3b45:0x5865f2,footer:footer(),
+    description:'**'+escapeMarkdown(a.tema)+'**\n'+name+'\n'+format(a.inicio).join(' • ')+' • <t:'+Math.floor(+new Date(a.inicio)/1000)+':R>\n'+both('audit.actor')+' • <@'+a.professor+'>'}]};
 }
 async function deliver(pool,guild,send){
  return transaction(pool,async db=>{
@@ -124,43 +127,43 @@ async function list(pool,guild,actor,roles,page){
  const components=[],entries=[];
  for(const [n,a] of rows.slice(0,4).entries()){
   const key=a.id+':'+a.versao;
-  entries.push('**'+(n+1)+'. '+format(a.inicio).join(' • ')+' • '+schools[a.escola][0]+'**\n'+escapeMarkdown(a.tema)+' — <@'+a.professor+'>');
-  if(allowed(roles,actor,a.professor))components.push(row(button('edit:'+key,'Editar '+(n+1)),button('ask:'+key,'Cancelar '+(n+1),ButtonStyle.Danger)));
+  entries.push('**'+(n+1)+'. '+format(a.inicio).join(' • ')+' • '+t('agenda.school.'+a.escola)+'**\n'+escapeMarkdown(a.tema)+' — <@'+a.professor+'>');
+  if(allowed(roles,actor,a.professor))components.push(row(button('edit:'+key,t('agenda.editItem')+(n+1)),button('ask:'+key,t('agenda.cancelItem')+(n+1),ButtonStyle.Danger)));
  }
  const nav=[];
- if(page)nav.push(button('list:'+(page-1),'Anterior'));
- if(rows.length>4)nav.push(button('list:'+(page+1),'Próxima'));
+ if(page)nav.push(button('list:'+(page-1),t('agenda.previous')));
+ if(rows.length>4)nav.push(button('list:'+(page+1),t('agenda.next')));
  if(nav.length)components.push(row(...nav));
- return {embeds:[{title:'📅 Próximas aulas • '+(page+1),description:entries.join('\n\n')||'Não há aulas nesta página.',color:0x5865f2,footer}],components,allowedMentions:quiet};
+ return {embeds:[{title:t('agenda.upcoming')+(page+1),description:entries.join('\n\n')||t('agenda.empty'),color:0x5865f2,footer:footer()}],components,allowedMentions:quiet};
 }
 async function handle(i,pool,guild,tick){
  const actor=i.user.id,roles=i.member.roles.cache;
  const [action,id,version]=i.customId.slice(prefix.length).split(':');
  const reply=content=>({content,flags:MessageFlags.Ephemeral,allowedMentions:quiet});
  try{
-  if(i.channelId!==PLAN||!allowed(roles,actor))throw new InputError('Acesso restrito à equipe acadêmica no canal de planejamento.');
-  if(!pool)throw new InputError('Banco indisponível. Tente novamente.');
+  if(i.channelId!==PLAN||!allowed(roles,actor))throw new InputError(t('agenda.restricted'));
+  if(!pool)throw new InputError(t('agenda.database'));
   if(i.isButton()&&action==='new')return await i.showModal(form());
   if(i.isButton()&&action==='edit')return await i.showModal(form(await current(pool,guild,id,version,actor,roles)));
-  if(i.isButton()&&action==='keep')return await i.update({content:'Nenhuma alteração feita.',components:[]});
+  if(i.isButton()&&action==='keep')return await i.update({content:t('agenda.kept'),components:[]});
   await i.deferReply({flags:MessageFlags.Ephemeral});
   if(i.isButton()&&action==='list')return await i.editReply(await list(pool,guild,actor,roles,Number(id)));
   if(i.isButton()&&action==='ask'){
    const a=await current(pool,guild,id,version,actor,roles);
-   return await i.editReply({content:'Cancelar **'+escapeMarkdown(a.tema)+'** de '+format(a.inicio).join(' às ')+'?',
-    allowedMentions:quiet,components:[row(button('cancel:'+id+':'+version,'Confirmar cancelamento',ButtonStyle.Danger),button('keep','Manter aula'))]});
+   return await i.editReply({content:t('agenda.cancel')+escapeMarkdown(a.tema)+'** de '+format(a.inicio).join(t('agenda.at'))+'?',
+    allowedMentions:quiet,components:[row(button('cancel:'+id+':'+version,t('agenda.confirm'),ButtonStyle.Danger),button('keep',t('agenda.keep')))]});
   }
   let data=null;
   if(action==='save'&&i.isModalSubmit()){
    const field=k=>i.fields.getTextInputValue(k).trim();
    data={tema:field('theme'),escola:i.fields.getStringSelectValues('school')[0],inicio:parse(field('day'),field('time'))};
-  }else if(action!=='cancel'||!i.isButton())throw new InputError('Ação inválida.');
+  }else if(action!=='cancel'||!i.isButton())throw new InputError(t('agenda.invalidAction'));
   const a=await change(pool,{guild,id,version,actor,roles,data});
   void tick();
-  await i.editReply({content:(a.cancelada?'Aula cancelada':id==='0'?'Aula agendada':'Aula atualizada')+' • '+schools[a.escola][0]+' • '+format(a.inicio).join(' às ')+'. Aviso na fila de envio.',allowedMentions:quiet});
+  await i.editReply({content:(a.cancelada?t('agenda.cancelled'):id==='0'?t('agenda.scheduled'):t('agenda.edited'))+' • '+t('agenda.school.'+a.escola)+' • '+format(a.inicio).join(t('agenda.at'))+t('agenda.queued'),allowedMentions:quiet});
  }catch(e){
   if(!(e instanceof InputError))console.error('Agenda: interação',e.code||e.name);
-  const msg=e instanceof InputError?e.message:e.code==='23505'?'O professor ou a escola já tem aula nesse horário.':'Não foi possível concluir. Consulte a agenda antes de repetir.';
+  const msg=e instanceof InputError?e.message:e.code==='23505'?t('agenda.conflict'):t('agenda.error');
   if(i.deferred)await i.editReply(msg);else if(!i.replied)await i.reply(reply(msg));
  }
 }
@@ -169,7 +172,7 @@ async function ensurePanel(pool,channel){
   await db.query('SELECT pg_advisory_xact_lock(99261571)');
   const {rows:[existing]}=await db.query('SELECT mensagem FROM public.corvo_painel WHERE canal=$1',[channel.id]);
   if(existing){
-   try{await channel.messages.fetch(existing.mensagem);return;}
+   try{const msg=await channel.messages.fetch(existing.mensagem);if(msg?.edit&&msg.embeds[0]?.description!==panel().embeds[0].description)await msg.edit(panel());return;}
    catch(e){if(e.code!==10008)throw e;}
   }
   const msg=await channel.send(panel());
@@ -203,7 +206,7 @@ function install(client,guild,pool){
  client.once('clientReady',tick);
  const timer=setInterval(tick,20000);
  timer.unref();
- client.on('interactionCreate',i=>{
+ client.on('localizedInteraction',i=>{
   if(i.guildId===guild&&i.customId?.startsWith(prefix))
    handle(i,pool,guild,()=>{if(busy&&ready)void calendar.refresh();void tick();}).catch(e=>console.error('Agenda:',e.code||e.name));
  });

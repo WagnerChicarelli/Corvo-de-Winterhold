@@ -1,4 +1,5 @@
-﻿const institutional=['1581897775904202862','1581897783558803468','1581897785140314243','1581897785869869119','1581897788101361774'];
+const {t,both,run,command:translateCommand}=require('./i18n');
+const institutional=['1581897775904202862','1581897783558803468','1581897785140314243','1581897785869869119','1581897788101361774'];
 const PROFESSOR='1581897781981741157';
 const degrees=['1581897792643932211','1581897798515687586','1581897801988702348','1581897805247553606','1581897806212370442'];
 const schools=['1581897807164350544','1581897808120778803','1581897808703787222','1581897812596101120','1581897813296681152'];
@@ -84,7 +85,7 @@ function resolve(before,after){
  return [...removed];
 }
 // Registration is independent of grades, base roles and suspension snapshots.
-const control=role=>role?.name==='📋・Registro Pendente';
+const control=role=>require('./language').isLanguage(role)||role?.name==='📋・Registro Pendente';
 const academicIds=m=>new Set([...m.roles.cache.values()].filter(r=>!control(r)).map(r=>r.id));
 function install(client,guildId,pool){
  const seniorRoles=[STUDENT,PROFESSOR,ARCH,COUNCIL,institutional[1]];
@@ -111,11 +112,11 @@ function install(client,guildId,pool){
    const ch=await client.channels.fetch(AUDIT);
    if(!ch||!ch.isTextBased()||!ch.send)throw new Error('Role audit channel is not writable');
    const avatar=newMember.user.displayAvatarURL({size:128});
-   const common={description:'**Membro:** <@'+newMember.id+'> ('+newMember.user.tag+')\n**ID:** '+newMember.id,thumbnail:{url:avatar},timestamp:new Date().toISOString()};
+   const common={description:both('audit.member')+' • <@'+newMember.id+'> ('+newMember.user.tag+')\n**ID:** '+newMember.id,thumbnail:{url:avatar},timestamp:new Date().toISOString()};
    const fmt=ids=>ids.map(id=>'<@&'+id+'>').join('\n').slice(0,1024);
-   if(removed.length)await ch.send({embeds:[{...common,title:'\u{1F534} Cargos removidos',color:0xe74c3c,fields:[{name:'Removidos',value:fmt(removed)}]}],allowedMentions:{parse:[]}});
-   if(added.length)await ch.send({embeds:[{...common,title:'\u{1F7E2} Cargos adicionados',color:0x2ecc71,fields:[{name:'Adicionados',value:fmt(added)}]}],allowedMentions:{parse:[]}});
-   await ch.send({embeds:[{...common,title:'\u{1F7E1} Atualização de cargos',color:0xf1c40f,fields:[{name:'Adicionados',value:added.length?fmt(added):'Nenhum'},{name:'Removidos',value:removed.length?fmt(removed):'Nenhum'}]}],allowedMentions:{parse:[]}});
+   if(removed.length)await ch.send({embeds:[{...common,title:both('audit.removed'),color:0xe74c3c,fields:[{name:both('audit.minus'),value:fmt(removed)}]}],allowedMentions:{parse:[]}});
+   if(added.length)await ch.send({embeds:[{...common,title:both('audit.added'),color:0x2ecc71,fields:[{name:both('audit.plus'),value:fmt(added)}]}],allowedMentions:{parse:[]}});
+   await ch.send({embeds:[{...common,title:both('audit.updated'),color:0xf1c40f,fields:[{name:both('audit.plus'),value:added.length?fmt(added):both('audit.none')},{name:both('audit.minus'),value:removed.length?fmt(removed):both('audit.none')}]}],allowedMentions:{parse:[]}});
   }catch(e){console.error('Role change log failed:',e.code||e.message||e.name);}
  }
  client.on('guildMemberUpdate',(old,m)=>{
@@ -194,10 +195,3 @@ function install(client,guildId,pool){
  });
 }
 module.exports={academicIds,recoverStudent,needsNovice,institutional,degrees,schools,exclusive,managed,resolve,getDemotionAdds,getBaseRoleAdds,shouldAssignNovice,install,STAFF,ARCH,COUNCIL,PROFESSOR,RESEARCHER,MASTER,CANDIDATE,VISITOR,LISTENER,STUDENT,NOVICE,SUSPENDED};
-
-
-
-
-
-
-

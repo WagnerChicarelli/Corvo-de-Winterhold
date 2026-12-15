@@ -1,11 +1,12 @@
 'use strict';
+const {t,both,run,command:translateCommand}=require('./i18n');
 const {SlashCommandBuilder,PermissionFlagsBits:P,ChannelType,escapeMarkdown,MessageFlags}=require('discord.js');
 const {readFileSync}=require('node:fs');
 const {STAFF}=require('./exclusive-roles');
 const ROLE='📋・Registro Pendente', ADMIN='1581897920117219478';
 const quiet={parse:[]},privateReply={flags:MessageFlags.Ephemeral,allowedMentions:quiet};
-const command=new SlashCommandBuilder().setName('registro').setDescription('Registro de personagens')
- .addSubcommand(s=>s.setName('pendentes').setDescription('Staff • Consultar registros pendentes'));
+const command=new SlashCommandBuilder().setName('registro').setDescription(t('registration.command'))
+ .addSubcommand(s=>s.setName('pendentes').setDescription(t('registration.pendingCommand')));
 const button=(id,label)=>({type:2,style:1,custom_id:'reg:'+id,label});
 const row=(...items)=>[{type:1,components:items}];
 const migrate=db=>db.query(readFileSync(__dirname+'/registration.sql','utf8'));
@@ -33,12 +34,12 @@ function report({members,records},page=0){
  page=Math.min(page,pages-1);
  const lines=todo.slice(page*12,page*12+12).map(m=>'<@'+m.id+'> · '+m.id);
  const nav=[];
- if(page)nav.push(button('page:'+(page-1),'Anterior'));
- if(page+1<pages)nav.push(button('page:'+(page+1),'Próxima'));
- return {allowedMentions:quiet,components:nav.length?row(...nav):[],embeds:[{title:'📋 Registros de personagens',color:0x5865f2,
- description:['Humanos • '+humans.length,'Isentos (Staff) • '+exempt,'Registrados • '+(done+volunteers)+' (inclui '+volunteers+' da Staff)',
- 'Pendentes • '+todo.length,'Conclusão obrigatória • '+done+'/'+required+' · '+(required?(100*done/required).toFixed(1).replace('.',',')+'%':'sem membros obrigados'),
- '',...lines].join('\n'),footer:{text:'Página '+(page+1)+' de '+pages}}]};
+ if(page)nav.push(button('page:'+(page-1),t('registration.previous')));
+ if(page+1<pages)nav.push(button('page:'+(page+1),t('registration.next')));
+ return {allowedMentions:quiet,components:nav.length?row(...nav):[],embeds:[{title:t('registration.report'),color:0x5865f2,
+ description:[t('registration.humans')+humans.length,t('registration.exempt')+exempt,t('registration.registered')+(done+volunteers)+t('registration.includes')+volunteers+t('registration.staff'),
+ t('registration.pending')+todo.length,t('registration.progress')+done+'/'+required+' · '+(required?(100*done/required).toFixed(1).replace('.',',')+'%':t('registration.none')),
+ '',...lines].join('\n'),footer:{text:t('registration.page')+(page+1)+' de '+pages}}]};
 }
 // Serialize across overlapping deployments. Each completed step commits independently.
 async function locked(pool,key,fn){
@@ -89,34 +90,35 @@ async function archiveChannel(guild,channels,id,council){
 
 const ENTRY='1581897827653787789';
 const fields=[
- ['nome','Nome do personagem',26],['raca','Raça do personagem',25],['idade','Idade do personagem em anos',6],
- ['cidadania','Cidadania',90],['faccao','Facção / Clã / Corte',100],['profissao','Profissão',100]
+ ['nome','registration.fields.name',26],['raca','registration.fields.race',25],['idade','registration.fields.age',6],
+ ['cidadania','registration.fields.citizenship',90],['faccao','registration.fields.faction',100],['profissao','registration.fields.profession',100]
 ];
 const nickname=data=>data.nome+' | '+data.raca;
 const {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,LabelBuilder,TextInputBuilder,TextInputStyle}=require('discord.js');
-function panel(){
+function panel(){return run('both',publicPanel);}
+function publicPanel(){
  const action=(id,label,style)=>new ButtonBuilder().setCustomId('reg:'+id).setLabel(label).setStyle(style);
- return {allowedMentions:quiet,embeds:[{title:'📜 Registro de personagem',color:0x5865f2,
- description:'Clique em **Registrar personagem** e preencha duas etapas privadas. Para continuar de onde parou ou consultar seu cadastro, use **Minha ficha**.\n\n**1 · Identidade** — nome, raça e idade.\n**2 · Vínculos** — cidadania, facção/clã/corte e profissão.\n\nUse dados fictícios. Ao enviar a segunda etapa, seu apelido será **Nome | Raça** e a ficha ficará disponível para a Staff, o Conselho e o Arquimago.',
- footer:{text:'Colégio de Winterhold • Obrigatório para membros humanos, opcional para a Staff'}}],
- components:[new ActionRowBuilder().addComponents(action('start','➕ Registrar personagem',ButtonStyle.Primary),action('mine','📋 Minha ficha',ButtonStyle.Secondary))]};
+ return {allowedMentions:quiet,embeds:[{title:t('registration.title'),color:0x5865f2,
+ description:both('registration.intro',{},'\n\n'),
+ footer:{text:t('registration.footer')}}],
+ components:[new ActionRowBuilder().addComponents(action('start',t('registration.open'),ButtonStyle.Primary),action('mine',t('registration.consult'),ButtonStyle.Secondary))]};
 }
 function modal(step,data={}){
- const examples=['Elara','Nord','25','Whiterun','Nome do grupo ou Nenhuma','Alquimista'];
- return new ModalBuilder().setTitle(step===1?'1 de 2 · Identidade':'2 de 2 · Vínculos').setCustomId('reg:save:'+step)
+ const examples=['Elara','Nord','25','Whiterun',t('registration.group'),'Alquimista'];
+ return new ModalBuilder().setTitle(step===1?t('registration.identity'):t('registration.ties')).setCustomId('reg:save:'+step)
   .addLabelComponents(...fields.slice((step-1)*3,step*3).map(([id,label,max],j)=>{
    const input=new TextInputBuilder().setCustomId(id).setStyle(TextInputStyle.Short)
     .setPlaceholder(examples[(step-1)*3+j]).setRequired(true).setMinLength(id==='idade'?1:2).setMaxLength(max);
    if(data[id])input.setValue(data[id]);
-   return new LabelBuilder().setLabel(label).setTextInputComponent(input);
+   return new LabelBuilder().setLabel(t(label)).setTextInputComponent(input);
   }));
 }
 function mine(record){
- if(!record)return {content:'Você ainda não começou. Clique em Registrar personagem.',components:row(button('begin','Registrar personagem'))};
+ if(!record)return {content:t('registration.empty'),components:row(button('begin',t('registration.begin')))};
  const draft=record.stage==='draft',done=record.stage==='done';
- return {embeds:[{title:done?'📜 Minha ficha':draft?'Identidade salva · 1 de 2':'Ficha salva · Finalização pendente',color:0x5865f2,
-  fields:fields.filter(([key])=>record.data[key]).map(([id,name])=>({name,value:escapeMarkdown(record.data[id])}))}],
-  components:draft?row(button('next','Continuar cadastro'),button('edit','Corrigir identidade')):done?[]:row(button('retry','Tentar finalizar'))};
+ return {embeds:[{title:done?t('registration.mine'):draft?t('registration.saved'):t('registration.unfinished'),color:0x5865f2,
+  fields:fields.filter(([key])=>record.data[key]).map(([id,name])=>({name:t(name),value:escapeMarkdown(record.data[id])}))}],
+  components:draft?row(button('next',t('registration.resume')),button('edit',t('registration.correct'))):done?[]:row(button('retry',t('registration.retry')))};
 }
 class Invalid extends Error{}
 function validate(data,step){return validateFields(data,step*3);}
@@ -126,11 +128,11 @@ function validateFields(data,count){
   const value=String(data[id]??'').trim().replace(/\s+/gu,' ');
   if(value.length>max||!/[\p{L}\p{N}]/u.test(value)||/[<>@\p{Cc}\p{Cf}]/u.test(value)||
     (id==='idade'?!/^[1-9]\d{0,5}$/.test(value):value.length<2||!/[\p{L}]/u.test(value)))
-   throw new Invalid('Confira o campo “'+label+'”. '+(id==='idade'?'Use anos inteiros positivos.':'Use texto sem menções.'));
+   throw new Invalid(t('registration.check')+t(label)+'”. '+(id==='idade'?t('registration.years'):t('registration.text')));
   clean[id]=value;
  }
  if(clean.nome.includes('|')||clean.raca?.includes('|')||(clean.raca&&nickname(clean).length>32))
-  throw new Invalid('Nome e raça devem somar até 29 caracteres. Não use a barra vertical.');
+  throw new Invalid(t('registration.length'));
  return clean;
 }
 async function save(db,g,u,data,step){
@@ -150,15 +152,15 @@ async function setup(guild,pool){
   if(!entry||entry.type!==0)throw Error('Canal de entrada indisponível');
   const archive=await archiveChannel(guild,channels,cfg?.archive_id,false);
   const council=await archiveChannel(guild,channels,cfg?.council_id,true);
+  const language=await require('./language').setup(guild,db,cfg?.panel_id);
   let msg;
-  if(cfg?.panel_id)try{msg=await entry.messages.fetch({message:cfg.panel_id,force:true});}catch(e){if(e.code!==10008)throw e;}
+  if(cfg?.panel_id&&language.message!==cfg.panel_id)try{msg=await entry.messages.fetch({message:cfg.panel_id,force:true});}catch(e){if(e.code!==10008)throw e;}
   if(!msg)msg=await findMessage(entry,m=>m.components[0]?.components.some(c=>c.customId==='reg:start'));
   if(!msg)msg=await entry.send({...panel(),flags:MessageFlags.SuppressNotifications});
   else if(msg.embeds[0]?.description!==panel().embeds[0].description)await msg.edit(panel());
   if(!msg.pinned)await msg.pin('Pré-entrada do Colégio').catch(e=>console.error('Registro: fixação',e.code));
   await db.query('INSERT INTO corvo.registration_config(guild_id,role_id,entry_id,archive_id,panel_id,council_id) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(guild_id) DO UPDATE SET role_id=excluded.role_id,entry_id=excluded.entry_id,archive_id=excluded.archive_id,panel_id=excluded.panel_id,council_id=excluded.council_id',[guild.id,role.id,entry.id,archive.id,msg.id,council.id]);
-  const {rows:[state]}=await db.query('SELECT dm_since FROM corvo.registration_config WHERE guild_id=$1',[guild.id]);
-  return {since:+state.dm_since,role:role.id,archive:archive.id,council:council.id,panel:msg.id};
+  return {role:role.id,archive:archive.id,council:council.id,panel:msg.id};
  });
 }
 async function get(db,g,u){
@@ -181,11 +183,11 @@ async function finish(db,m,cfg,record){
   if(!council&&record.message_id)continue;
   const channel=await m.guild.channels.fetch(council?cfg.council:cfg.archive,{force:true});
   checkArchive(channel,council);
-  const tag='Ficha • '+m.id;
+  const tag=both('registration.file')+' • '+m.id;
   const existing=await findMessage(channel,msg=>msg.embeds[0]?.footer?.text===tag);
   const msg=existing||await channel.send({allowedMentions:quiet,flags:MessageFlags.SuppressNotifications,
-   nonce:(council?'c':'s')+m.id,enforceNonce:true,embeds:[{title:'📜 Registro de personagem',color:0x5865f2,footer:{text:tag},
-   fields:fields.map(([id,name])=>({name,value:escapeMarkdown(record.data[id])}))}]});
+   nonce:(council?'c':'s')+m.id,enforceNonce:true,embeds:[{title:both('registration.title'),color:0x5865f2,footer:{text:tag},
+   fields:fields.map(([id,name])=>({name:both(name),value:escapeMarkdown(record.data[id])}))}]});
   if(!council){
    await db.query("UPDATE corvo.characters SET message_id=$3 WHERE guild_id=$1 AND user_id=$2 AND stage='named'",[...key,msg.id]);
    continue;
@@ -210,7 +212,6 @@ function install(client,g,pool){
   const record=await get(db,g,u);
   return fn(db,member,record);
  });
- const welcome=m=>withUser(m.id,(db,member,record)=>require('./registration-dm').welcome(db,member,record,cfg,ENTRY,pending)).catch(log);
  async function sync(m){
   if(!cfg||m.guild.id!==g||m.user.bot)return;
   await withUser(m.id,async(db,fresh,record)=>{
@@ -228,15 +229,14 @@ function install(client,g,pool){
   try{
    if(!cfg){
     await migrate(pool);
+    await require('./language').migrate(pool);
     cfg=await setup(guild(),pool);
-    await guild().commands.create(command.toJSON());
+    await guild().commands.create(translateCommand(command));
+    client.emit('languageReady');
    }
    const {members,records}=await roster(guild(),pool);
-   const sessions=await pool.query('SELECT user_id,joined_at FROM corvo.registration_invites WHERE guild_id=$1',[g]);
-   const greeted=new Map(sessions.rows.map(x=>[x.user_id,Number(x.joined_at)]));
    for(const m of members){
     const record=records.get(m.id);
-    if(m.joinedTimestamp>=cfg.since&&greeted.get(m.id)!==m.joinedTimestamp&&pending(m,record)&&(!record||record.stage==='draft'))await welcome(m);
     if(!m.user.bot&&(pending(m,record)!==m.roles.cache.has(cfg.role)||
       (record&&!['draft','done'].includes(record.stage))))await sync(m).catch(log);
    }
@@ -250,7 +250,6 @@ function install(client,g,pool){
  client.on('guildMemberAdd',m=>{
   if(m.guild.id!==g||m.user.bot)return;
   update(m);
-  if(cfg)void welcome(m);
  });
  client.on('guildMemberAvailable',update);
  client.on('guildMemberUpdate',(old,m)=>{
@@ -258,11 +257,11 @@ function install(client,g,pool){
  });
  async function handle(i){
   const [,action,part]=(i.customId||'reg:page:0').split(':');
-  if(!cfg)return i.reply({...privateReply,content:'Registro iniciando. Tente novamente em instantes.'});
+  if(!cfg)return i.reply({...privateReply,content:t('registration.starting')});
   if(action==='page'){
    await i.deferReply(privateReply);
    const actor=await guild().members.fetch({user:i.user.id,force:true});
-   if(!staff(actor))return i.editReply('Consulta exclusiva da Staff.');
+   if(!staff(actor))return i.editReply(t('registration.denied'));
    return i.editReply(report(await roster(guild(),pool),Number(part)));
   }
   if(i.channelId!==ENTRY||i.user.bot)return;
@@ -273,7 +272,7 @@ function install(client,g,pool){
   }
   if(i.isButton()&&action!=='retry'){
    const record=await get(pool,g,i.user.id);
-   if(record?.stage==='done')return i.reply({...privateReply,content:'Seu registro já está concluído.'});
+   if(record?.stage==='done')return i.reply({...privateReply,content:t('registration.done')});
    if(!record||record.stage==='draft'){
     const step=record&&action!=='edit'?2:1;
     return i.showModal(modal(step,record?.data));
@@ -283,28 +282,28 @@ function install(client,g,pool){
   const result=await withUser(i.user.id,async(db,m,record)=>{
    if(i.isModalSubmit()&&action==='save'&&(!record||record.stage==='draft')){
     const step=Number(part);
-    if(step===2&&!record)throw new Invalid('Reabra o cadastro e preencha a primeira etapa.');
+    if(step===2&&!record)throw new Invalid(t('registration.reopen'));
     const data={...record?.data};
     for(const [id] of fields.slice((step-1)*3,step*3))data[id]=i.fields.getTextInputValue(id);
     record=await save(db,g,m.id,data,step);
    }
-   if(!record)return {content:'Abra o painel para começar.'};
-   if(record.stage==='draft')return {content:'Identidade salva. Apelido previsto • '+nickname(record.data),
-    components:row(button('next','Continuar'),button('edit','Corrigir identidade'))};
+   if(!record)return {content:t('registration.start')};
+   if(record.stage==='draft')return {content:t('registration.preview')+nickname(record.data),
+    components:row(button('next',t('registration.continue')),button('edit',t('registration.correct')))};
    if(record.stage==='done')await mark(m,cfg.role,false);
    else await finish(db,m,cfg,record);
-   return {content:'✅ Registro concluído. Seu personagem está cadastrado no Colégio.'};
+   return {content:t('registration.success')};
   });
   return i.editReply({...result,allowedMentions:quiet});
  }
- client.on('interactionCreate',i=>{
+ client.on('localizedInteraction',i=>{
   if(i.guildId!==g||!(i.commandName==='registro'||i.customId?.startsWith('reg:')))return;
   handle(i).catch(async e=>{
    if(!(e instanceof Invalid))log(e);
-   const body={content:e instanceof Invalid?e.message:'Não foi possível concluir. Use o painel para retomar. Se o Discord impedir o apelido, procure a Staff.',
+   const body={content:e instanceof Invalid?e.message:t('registration.error'),
     allowedMentions:quiet};
-   if(e.code===50013)body.content='O Discord bloqueou a alteração. Se você é dono do servidor, ajuste seu apelido para Nome | Raça e reabra o painel. Nos demais casos, procure a Staff. Sua ficha salva será preservada.';
-   if(i.isModalSubmit()&&e instanceof Invalid)body.components=row(button(i.customId.endsWith(':1')?'edit':'next','Corrigir'));
+   if(e.code===50013)body.content=t('registration.blocked');
+   if(i.isModalSubmit()&&e instanceof Invalid)body.components=row(button(i.customId.endsWith(':1')?'edit':'next',t('registration.fix')));
    if(i.deferred)await i.editReply(body).catch(log);
    else if(!i.replied)await i.reply({...body,...privateReply}).catch(log);
   });

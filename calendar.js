@@ -1,8 +1,9 @@
 'use strict';
+const {t,both,run,command:translateCommand}=require('./i18n');
 const {Routes, PermissionFlagsBits:P, MessageFlags, escapeMarkdown}=require('discord.js');
 const category='1581897858859147396', staff='1581897774822068396';
 const name='📅・calendário-acadêmico', prefix='week:';
-const day=86400000, days=['Segunda','Terça','Quarta','Quinta','Sexta'];
+const day=86400000;
 const date=t=>new Date(t).toISOString().slice(0,10).split('-').reverse().join('/');
 function monday(now=Date.now()){
  const local=Math.floor((+now-3*3600000)/day);
@@ -21,6 +22,7 @@ function permissions(parent,bot){
  });
 }
 async function week(db,guild,start,schools,page=0){
+ const days=['monday','tuesday','wednesday','thursday','friday'].map(d=>t('calendar.'+d));
  const from=start*day+3*3600000;
  const {rows}=await db.query(
   'SELECT inicio,tema,escola,professor FROM public.corvo_aulas WHERE guild_id=$1 AND NOT cancelada AND inicio >= $2 AND inicio < $3 ORDER BY inicio,id',
@@ -33,21 +35,21 @@ async function week(db,guild,start,schools,page=0){
  for(let d=0;d<5;d++){
   const heading='\n**'+days[d]+' · '+date((start+d)*day).slice(0,5)+'**\n';
   const lessons=rows.filter(a=>Math.floor((a.inicio-from)/day)===d);
-  if(!lessons.length)append(heading+'Sem aulas\n');
+  if(!lessons.length)append(heading+t('calendar.emptyDay')+'\n');
   lessons.forEach((a,j)=>{
    const time=new Date(+a.inicio-3*3600000).toISOString().slice(11,16);
-   const line='**'+time+'** · '+schools[a.escola][0]+' · '+escapeMarkdown(a.tema.replace(/\s+/g,' '))+' · <@'+a.professor+'>\n';
+   const line='**'+time+'** · '+t('agenda.school.'+a.escola)+' · '+escapeMarkdown(a.tema.replace(/\s+/g,' '))+' · <@'+a.professor+'>\n';
    append((!j||pages.at(-1).length+line.length>3850?heading:'')+line);
   });
  }
  page=Math.min(page,pages.length-1);
  const button=(label,target,p=0)=>({type:2,style:2,label,custom_id:prefix+target+':'+p});
- const buttons=[button('‹ Semana anterior',start-7),button('Semana atual','now'),button('Próxima semana ›',start+7)];
- if(page)buttons.push(button('Página anterior',start,page-1));
- if(page+1<pages.length)buttons.push(button('Mais aulas',start,page+1));
- return {embeds:[{title:'📅 Calendário acadêmico · '+date(start*day)+' a '+date((start+4)*day),
-  description:pages[page].trim(),color:0x5865f2,footer:{text:'Colégio de Winterhold • Horário de Brasília'+
-   (pages.length>1?' • Página '+(page+1)+' de '+pages.length:'')}}],
+ const buttons=[button(t('calendar.previous'),start-7),button(t('calendar.current'),'now'),button(t('calendar.next'),start+7)];
+ if(page)buttons.push(button(t('calendar.page'),start,page-1));
+ if(page+1<pages.length)buttons.push(button(t('calendar.more'),start,page+1));
+ return {embeds:[{title:t('calendar.title')+' · '+date(start*day)+' a '+date((start+4)*day),
+  description:pages[page].trim(),color:0x5865f2,footer:{text:t('calendar.footer')+
+   (pages.length>1?t('calendar.pageLabel')+(page+1)+' de '+pages.length:'')}}],
   components:[{type:1,components:buttons}],allowed_mentions:{parse:[]}};
 }
 async function publish(rest,guild,bot,db,body){
@@ -88,7 +90,7 @@ async function navigate(i,pool,guild,schools){
 }
 function install(client,guild,pool,schools,transaction){
  let running=false,again=false,last='',checked=0,ready=false;
- client.on('interactionCreate',i=>{
+ client.on('localizedInteraction',i=>{
   if(i.guildId===guild&&i.isButton()&&i.customId.startsWith(prefix))
    navigate(i,pool,guild,schools).catch(e=>console.error('Calendário: consulta',e.code||e.name));
  });
@@ -98,7 +100,7 @@ function install(client,guild,pool,schools,transaction){
   try{
    await transaction(pool,async db=>{
     await db.query('SELECT pg_advisory_xact_lock(99261572)');
-    const body=await week(db,guild,monday(),schools);
+    const body=await run('both',()=>week(db,guild,monday(),schools));
     const key=JSON.stringify(body);
     if(key===last&&Date.now()-checked<300000)return;
     await publish(client.rest,guild,client.user.id,db,body);

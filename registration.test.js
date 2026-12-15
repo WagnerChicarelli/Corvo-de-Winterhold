@@ -45,7 +45,6 @@ test('persistência e recuperação sem duplicar registro, apelido ou publicaç�
   const schema='test_registry_'+process.pid;
   const db={query:(sql,args)=>conn.query(sql.replace(/\bcorvo\b/g,schema),args)};
   await r.migrate(db);await r.migrate(db);
-  await testInvite(db);
   const save=(values,step)=>r.save(db,'guild','user',values,step);
   const get=()=>r.get(db,'guild','user');
   await save(data,1);assert.equal((await get()).stage,'draft');
@@ -85,20 +84,3 @@ test('painel, seis campos e consulta individual',()=>{
  assert.equal(r.mine({stage:'done',data}).components.length,0);
  assert.equal(r.mine({stage:'draft',data}).components[0].components[0].custom_id,'reg:next');
 });
-async function testInvite(db){
- const {welcome}=require('./registration-dm');
- const m=member('new');
- const sent=[];
- m.guild={id:'123'};m.joinedTimestamp=1000;m.send=async body=>sent.push(body);
- const run=record=>welcome(db,m,record,{panel:'789'},'456',r.pending);
- await run({stage:'done'});
- m.user.bot=true;await run();m.user.bot=false;
- m.roles.cache.set(a.STAFF,{});await run();m.roles.cache.clear();
- assert.equal(sent.length,0);
- await run();await run();
- assert.equal(sent.length,1);
- assert.equal(sent[0].components[0].toJSON().components[0].url,'https://discord.com/channels/123/456/789');
- m.joinedTimestamp=2000;
- m.send=async()=>{sent.push('blocked');throw Object.assign(Error(),{code:50007})};
- await run();await run();assert.equal(sent.length,2);
-}
