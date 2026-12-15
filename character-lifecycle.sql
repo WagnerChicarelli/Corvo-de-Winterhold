@@ -19,3 +19,6 @@ ALTER TABLE corvo.character_sessions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE corvo.character_cleanup ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.corvo_pd ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON corvo.character_sessions,corvo.character_cleanup,public.corvo_pd FROM PUBLIC,anon,authenticated;
+
+ALTER TABLE corvo.character_sessions ADD COLUMN IF NOT EXISTS held_roles text[];
+ALTER TABLE corvo.registration_config ADD COLUMN IF NOT EXISTS holds_enabled boolean NOT NULL DEFAULT false;

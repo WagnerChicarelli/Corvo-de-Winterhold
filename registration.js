@@ -2,7 +2,8 @@
 const {t,both,run,command:translateCommand}=require('./i18n');
 const {SlashCommandBuilder,PermissionFlagsBits:P,ChannelType,escapeMarkdown,MessageFlags}=require('discord.js');
 const {readFileSync}=require('node:fs');
-const {STAFF}=require('./exclusive-roles');
+const {STAFF,SUSPENDED}=require('./exclusive-roles');
+const hold=require('./role-hold');
 const {joins,mark}=require('./pre-entry');
 const life=require('./character-lifecycle');
 const ROLE='📋・Registro Pendente', ADMIN='1581897920117219478';
@@ -202,7 +203,7 @@ async function finish(db,m,cfg,record){
 }
 
 function install(client,g,pool){
- let cfg,ready=false,busy=false;
+ let cfg,ready=false,busy=false,enabled=false;
  const guild=()=>client.guilds.cache.get(g);
  const log=e=>console.error('Registro:',e.code||e.name);
  const withUser=(u,fn)=>locked(pool,'character:'+g+':'+u,async db=>{
@@ -213,13 +214,16 @@ function install(client,g,pool){
  });
  async function sync(m){
   if(!cfg||m.guild.id!==g||m.user.bot)return;
-  await withUser(m.id,async(db,fresh,record)=>{
-   if(!record||['draft','done'].includes(record.stage))await mark(fresh,cfg.role,pending(fresh,record));
-   else{
-    if(staff(fresh))await mark(fresh,cfg.role,false);
-    else if(record.stage!=='published')await mark(fresh,cfg.role,true);
-    await finish(db,fresh,cfg,record);
+  await withUser(m.id,async(db,fresh,record,state)=>{
+   const missing=pending(fresh,record);
+   await mark(fresh,cfg.role,missing);
+   if(enabled&&missing){
+    if(!fresh.roles.cache.has(cfg.role))fresh=await guild().members.fetch({user:m.id,force:true});
+    if(!fresh.roles.cache.has(cfg.role))throw Error('Missing pending role');
+    await hold.sync(db,fresh,state,true,cfg.role);
    }
+   if(record&&!['draft','done'].includes(record.stage))await finish(db,fresh,cfg,record);
+   if(enabled&&!pending(fresh,record))await hold.sync(db,fresh,missing?await life.session(db,g,m.id):state,false,cfg.role);
   });
  }
  async function scan(){
@@ -236,9 +240,11 @@ function install(client,g,pool){
    }
    const {members,records}=await roster(guild(),pool);
    await life.reconcile(pool,guild(),members);
+   enabled=(await pool.query('SELECT holds_enabled FROM corvo.registration_config WHERE guild_id=$1',[g])).rows[0]?.holds_enabled;
+   const saved=new Set(enabled?(await pool.query('SELECT user_id FROM corvo.character_sessions WHERE guild_id=$1 AND held_roles IS NOT NULL',[g])).rows.map(x=>x.user_id):[]);
    for(const m of members){
     const record=records.get(m.id);
-    if(!m.user.bot&&(pending(m,record)!==m.roles.cache.has(cfg.role)||
+    if(!m.user.bot&&((enabled&&hold.needed(m,pending(m,record),saved.has(m.id)))||pending(m,record)!==m.roles.cache.has(cfg.role)||
       (record&&!['draft','done'].includes(record.stage))))await sync(m).catch(log);
    }
    ready=true;
@@ -254,7 +260,10 @@ function install(client,g,pool){
  });
  client.on('guildMemberAvailable',update);
  client.on('guildMemberUpdate',(old,m)=>{
-  if(cfg&&[STAFF,cfg.role].some(id=>old.roles.cache.has(id)!==m.roles.cache.has(id)))update(m);
+  if(!cfg||m.guild.id!==g||m.user.bot)return;
+  const changed=id=>old.roles.cache.has(id)!==m.roles.cache.has(id);
+  if([STAFF,cfg.role,SUSPENDED].some(changed)||
+    (enabled&&(m.roles.cache.has(cfg.role)||hold.suspended(m))&&hold.academic(m).some(changed)))update(m);
  });
  async function handle(i){
   const [,action,part,epoch]=(i.customId||'reg:page:0').split(':');
@@ -298,6 +307,7 @@ function install(client,g,pool){
     components:row(button('next',t('registration.continue')),button('edit',t('registration.correct')))};
    if(record.stage==='done')await mark(m,cfg.role,false);
    else await finish(db,m,cfg,record);
+   if(enabled)await hold.sync(db,m,state,false,cfg.role);
    return {content:t('registration.success')};
   });
   return i.editReply({...result,allowedMentions:quiet});

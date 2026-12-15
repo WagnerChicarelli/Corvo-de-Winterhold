@@ -56,6 +56,20 @@ test('ciclo de vida, PD e entrega em PostgreSQL isolado',{skip:!process.env.AGEN
   const {guild,channels,people,member,sent}=fixtures();
   const g=guild.id;
   await query("INSERT INTO corvo.registration_config(guild_id,role_id,archive_id,council_id) VALUES('test','pending','a','c')");
+  await t.test('retenção persistente por sessão e descarte ao reentrar',async()=>{
+   const hold=require('./role-hold');
+   guild.roles={cache:new Set(roles.exclusive)};
+   const m=member('retido');
+   const session=()=>life.session(db,g,m.id);
+   await hold.sync(db,m,await life.bind(db,m),true,'pending');
+   assert.deepEqual(m.roles.cache,new Set(['es']));
+   await hold.sync(db,m,await session(),false,'pending');
+   assert.ok(m.roles.cache.has(roles.STUDENT));
+   assert.equal((await session()).held_roles,null);
+   await hold.sync(db,m,await session(),true,'pending');
+   assert.equal((await life.bind(db,member(m.id,200))).held_roles,null);
+   people.delete(m.id);await life.inspect(db,guild,m.id);
+  });
   const data={nome:'Elara',raca:'Nord',idade:'22',cidadania:'Whiterun',faccao:'Nenhuma',profissao:'Maga'};
   const seed=async(id,stage='done')=>{
    const m=member(id);

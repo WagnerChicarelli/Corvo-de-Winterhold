@@ -44,6 +44,7 @@ async function visitorStatus(m){
   await require('./pre-entry').joins.get(m);
   const fresh=await m.guild.members.fetch({user:m.id,force:true});
   if(m.joinedTimestamp!=null&&fresh.joinedTimestamp!==m.joinedTimestamp)return missing;
+  if(fresh.roles.cache.has(require('./exclusive-roles').PENDING))return 'Aguardando registro';
   if(fresh.roles.cache.has(VISITOR))return 'Já atribuído';
   if(!needsVisitor(fresh.roles.cache))
    return 'Não atribuído (cargo incompatível)';
