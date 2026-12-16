@@ -45,6 +45,24 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   const data={tema:'Teste',escola:'D',inicio:new Date(Date.now()+3600000)};
   const ctx={guild:'fake',actor:'1',roles,id:'0',version:'0',data};
   const saved=await a.change(api,ctx);
+  const notices=[];
+  let permitted=false;
+  const clientDiscord={channels:{fetch:async id=>{
+   assert.equal(id,'1582171501237374976');
+   return {guildId:'fake',guild:{members:{me:{}}},permissionsFor:()=>({has:bits=>permitted&&bits.includes('MentionEveryone')}),
+    send:async body=>notices.push(body)};
+  }}};
+  const ping=lesson=>a.notifyCalendar(api,clientDiscord,'fake',lesson);
+  await assert.rejects(ping(saved),/permissão/);
+  permitted=true;
+  await Promise.all([ping(saved),ping(saved)]);
+  assert.equal(notices.length,1);
+  assert.equal(notices[0].content,'@here');
+  assert.deepEqual(notices[0].allowedMentions,{parse:['everyone']});
+  assert.deepEqual(notices[0].embeds,a.notice({tipo:'Agendada',escola:'D',dados:saved}).embeds);
+  const same=await a.change(api,{...ctx,id:saved.id,version:1});
+  assert.ok(same.unchanged);await ping(same);
+  assert.equal(notices.length,1);
   const cal=require('./calendar');
   const read=async()=> (await cal.week(api,'fake',cal.monday(data.inicio),a.schools)).embeds[0].description;
   const weekday=(+data.inicio-10800000)/86400000-cal.monday(data.inicio)<5;
@@ -56,7 +74,11 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   assert.equal((await a.list(api,'fake','1',roles,0)).components.length,1);
   assert.ok(await next());assert.ok(!await next());
   const edit={...ctx,id:saved.id,version:1,data:{...data,escola:'I'}};
-  await a.change(api,edit);
+  const edited=await a.change(api,edit);
+  await ping(edited);await ping(edited);
+  assert.equal(notices.length,2);
+  assert.match(notices[1].embeds[0].title,/atualizada/);
+  assert.notEqual(notices[0].nonce,notices[1].nonce);
   await assert.rejects(a.change(api,edit),/mudou/);
   if(weekday)assert.match(await read(),/Ilusão/);
   await next();await next();
@@ -64,7 +86,11 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   await query("UPDATE public.corvo_avisos SET enviar=now() WHERE tipo='Lembrete'");
   assert.ok(await next());assert.ok(!await next());
   assert.match(log.at(-1)[1],/Lembrete/);
-  await a.change(api,{...edit,version:2,data:null});
+  const cancelled=await a.change(api,{...edit,version:2,data:null});
+  await ping(cancelled);await ping(edited);
+  assert.equal(notices.length,3);
+  assert.match(notices[2].embeds[0].title,/cancelada/);
+  assert.ok(notices.every(m=>m.enforceNonce&&m.content==='@here'));
   assert.ok(await next());assert.ok(!await next());
   assert.match(log.at(-1)[1],/cancelada/);
   assert.equal((await a.list(api,'fake','1',roles,0)).components.length,0);

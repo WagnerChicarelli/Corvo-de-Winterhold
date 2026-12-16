@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261215.12` · **Hospedagem** Railway
+**Versão do Corvo** `20261216.1` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -41,6 +41,10 @@ Ao sair, ser expulso ou banido, o jogador perde a ficha ativa, o rascunho, a pre
 O Corvo compara a entrada atual com o vínculo salvo. Quando alguém falta na listagem, faz uma consulta individual ao Discord antes de excluir. Erros de rede, falta de permissão e listas incompletas não comprovam saída.
 
 ## Aulas e calendário
+
+Ao agendar, alterar ou cancelar uma aula pelo painel, o Corvo envia um único `@here` acima do aviso bilíngue em 📅・calendário-acadêmico. O painel semanal continua no lugar. Lembretes, consultas, reinicializações, deploys e salvamentos sem mudanças não acionam essa menção.
+
+O bot precisa de permissão para mencionar todos no calendário. O campo `versao_notificada` reserva cada alteração antes do envio. Se o Discord falhar após a reserva, confira o canal e os logs. O Corvo evita repetir a menção automaticamente.
 
 - **Equipe acadêmica** — no [painel de planejamento](https://discord.com/channels/1581867137860108483/1581897848654536804/1582159756368412765), use **Agendar aula** ou **Consultar agenda**. Informe tema, escola, data (`DD/MM/AAAA`) e hora (`HH:MM`, Brasília). O professor é identificado automaticamente.
 - **Edição e cancelamento** — professores gerenciam as próprias aulas. Conselheiros, Arquimago e Staff podem gerenciar todas. O sistema impede conflitos de horário para a mesma escola ou professor.

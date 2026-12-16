@@ -4,6 +4,7 @@ const {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,LabelBuilder,
   TextInputBuilder,TextInputStyle,StringSelectMenuBuilder,MessageFlags,escapeMarkdown}=require('discord.js');
 const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
+const CALENDAR='1582171501237374976';
 const PLAN='1581897848654536804';
 const schools={
  D:[t('agenda.school.D'),'1581897884947849246','1581897807164350544'],
@@ -81,6 +82,7 @@ async function change(pool,{guild,id,version,actor,roles,data}){
   if(data&&(!Object.hasOwn(schools,data.escola)||!data.tema.trim()||data.tema.length>100||!(+data.inicio>Date.now())))
     throw new InputError(t('agenda.check'));
   const {tema,escola,inicio}=data||old;
+  if(old&&data&&old.tema===tema&&old.escola===escola&&+old.inicio===+inicio)return {...old,unchanged:true};
   const args=[guild,actor,tema,escola,inicio];
   const result=old?await db.query(
    'UPDATE public.corvo_aulas SET alterado_por=$2,tema=$3,escola=$4,inicio=$5,cancelada=$6,versao=versao+1 WHERE guild_id=$1 AND id=$7 RETURNING *',
@@ -106,6 +108,21 @@ function publicNotice(job){
   nonce:'aula-'+job.id,enforceNonce:true,
   embeds:[{title,color:job.tipo==='Cancelada'?0xbe3b45:0x5865f2,footer:footer(),
     description:'**'+escapeMarkdown(a.tema)+'**\n'+name+'\n'+format(a.inicio).join(' • ')+' • <t:'+Math.floor(+new Date(a.inicio)/1000)+':R>\n'+both('audit.actor')+' • <@'+a.professor+'>'}]};
+}
+// Only a committed action from the planning panel calls this path. No replay on startup.
+async function notifyCalendar(pool,client,guild,a){
+ if(!a||a.unchanged||a.guild_id!==guild)return;
+ const ch=await client.channels.fetch(CALENDAR);
+ if(ch?.guildId!==guild||!ch.permissionsFor(ch.guild.members.me)?.has(['ViewChannel','SendMessages','EmbedLinks','MentionEveryone']))
+  throw Error('Calendário sem permissão para notificar');
+ const tipo=a.cancelada?'Cancelada':a.versao===1?'Agendada':'Atualizada';
+ const {embeds}=notice({tipo,escola:a.escola,dados:a});
+ // Reserve before sending: an ambiguous network failure must never cause a second broadcast.
+ const claim=await pool.query('UPDATE public.corvo_aulas SET versao_notificada=$3 WHERE guild_id=$1 AND id=$2 AND versao=$3 AND versao_notificada<$3 RETURNING id',[guild,a.id,a.versao]);
+ if(!claim.rowCount)return;
+ const nonce=require('node:crypto').createHash('sha256').update('calendar:'+a.id+':'+a.versao).digest('hex').slice(0,24);
+ // Discord shares this parse flag across broadcast mentions. Never interpolate user content here.
+ return ch.send({content:'@here',allowedMentions:{parse:['everyone']},embeds,nonce,enforceNonce:true});
 }
 async function deliver(pool,guild,send){
  return transaction(pool,async db=>{
@@ -159,7 +176,8 @@ async function handle(i,pool,guild,tick){
    data={tema:field('theme'),escola:i.fields.getStringSelectValues('school')[0],inicio:parse(field('day'),field('time'))};
   }else if(action!=='cancel'||!i.isButton())throw new InputError(t('agenda.invalidAction'));
   const a=await change(pool,{guild,id,version,actor,roles,data});
-  void tick();
+  if(a.unchanged)return await i.editReply(reply(t('agenda.unchanged')));
+  void tick(a);
   await i.editReply({content:(a.cancelada?t('agenda.cancelled'):id==='0'?t('agenda.scheduled'):t('agenda.edited'))+' • '+t('agenda.school.'+a.escola)+' • '+format(a.inicio).join(t('agenda.at'))+t('agenda.queued'),allowedMentions:quiet});
  }catch(e){
   if(!(e instanceof InputError))console.error('Agenda: interação',e.code||e.name);
@@ -208,8 +226,12 @@ function install(client,guild,pool){
  timer.unref();
  client.on('localizedInteraction',i=>{
   if(i.guildId===guild&&i.customId?.startsWith(prefix))
-   handle(i,pool,guild,()=>{if(busy&&ready)void calendar.refresh();void tick();}).catch(e=>console.error('Agenda:',e.code||e.name));
+   handle(i,pool,guild,a=>{
+    if(busy&&ready)void calendar.refresh();
+    void tick();
+    notifyCalendar(pool,client,guild,a).catch(e=>console.error('Calendário: aviso de aula',e.code||e.name));
+   }).catch(e=>console.error('Agenda:',e.code||e.name));
  });
  return Object.assign(()=>ready,{calendar:calendar.ready});
 }
-module.exports={install,parse,format,form,panel,allowed,change,deliver,notice,list,migrate,schools,ensurePanel,handle};
+module.exports={notifyCalendar,install,parse,format,form,panel,allowed,change,deliver,notice,list,migrate,schools,ensurePanel,handle};

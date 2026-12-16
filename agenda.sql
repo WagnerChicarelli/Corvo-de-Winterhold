@@ -21,3 +21,5 @@ ALTER TABLE public.corvo_aulas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.corvo_avisos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.corvo_painel ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.corvo_aulas,public.corvo_avisos,public.corvo_painel FROM anon, authenticated;
+
+ALTER TABLE public.corvo_aulas ADD COLUMN IF NOT EXISTS versao_notificada integer NOT NULL DEFAULT 0;

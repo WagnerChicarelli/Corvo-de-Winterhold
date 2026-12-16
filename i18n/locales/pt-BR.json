@@ -96,6 +96,7 @@
   "agenda.cancelled": "Aula cancelada",
   "agenda.scheduled": "Aula agendada",
   "agenda.edited": "Aula atualizada",
+  "agenda.unchanged": "Nenhuma alteração na aula. Nenhum aviso foi enviado.",
   "agenda.queued": ". Aviso na fila de envio.",
   "agenda.conflict": "O professor ou a escola já tem aula nesse horário.",
   "agenda.error": "Não foi possível concluir. Consulte a agenda antes de repetir.",
