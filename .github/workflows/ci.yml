@@ -29,6 +29,21 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verificar README e versão da publicação
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if git diff --quiet "$BEFORE" HEAD -- README.md; then
+            echo "::error::Atualize o README.md antes da publicação."
+            exit 1
+          fi
+          node <<'JS'
+          const read = path => require('fs').readFileSync(path,'utf8');
+          const version = read('index.js').match(/const BUILD_NUMBER='([0-9.]+)'/)[1];
+          if(!read('README.md').includes('**Versão do Corvo** `'+version+'`')) throw Error('Versão do README divergente');
+          JS
       - uses: actions/setup-node@v4
         with:
           node-version: 24

@@ -122,7 +122,27 @@ async function notifyCalendar(pool,client,guild,a){
  if(!claim.rowCount)return;
  const nonce=require('node:crypto').createHash('sha256').update('calendar:'+a.id+':'+a.versao).digest('hex').slice(0,24);
  // Discord shares this parse flag across broadcast mentions. Never interpolate user content here.
- return ch.send({content:'@here',allowedMentions:{parse:['everyone']},embeds,nonce,enforceNonce:true});
+ const msg=await ch.send({content:'@here',allowedMentions:{parse:['everyone']},embeds,nonce,enforceNonce:true});
+ await pool.query('UPDATE public.corvo_aulas SET avisos_calendario=array_append(avisos_calendario,$3) WHERE guild_id=$1 AND id=$2',[guild,a.id,msg.id]);
+ return msg;
+}
+// Follow the current start time, including edits, cancellations and bot restarts.
+async function cleanupCalendar(pool,client,guild){
+ return transaction(pool,async db=>{
+  const {rows:[lesson]}=await db.query('SELECT id,avisos_calendario FROM public.corvo_aulas WHERE guild_id=$1 AND inicio<=now() AND cardinality(avisos_calendario)>0 ORDER BY inicio LIMIT 1 FOR UPDATE SKIP LOCKED',[guild]);
+  if(!lesson)return false;
+  const ch=await client.channels.fetch(CALENDAR);
+  if(ch?.guildId!==guild)throw Error('Calendário inválido');
+  for(const id of lesson.avisos_calendario){
+   try{
+    const msg=await ch.messages.fetch({message:id,force:true});
+    if(msg.author.id===client.user.id&&msg.content==='@here'&&msg.embeds.length===1&&!msg.components.length)
+     await msg.delete();
+   }catch(e){if(e.code!==10008)throw e;}
+  }
+  await db.query("UPDATE public.corvo_aulas SET avisos_calendario='{}' WHERE guild_id=$1 AND id=$2",[guild,lesson.id]);
+  return true;
+ });
 }
 async function deliver(pool,guild,send){
  return transaction(pool,async db=>{
@@ -217,6 +237,7 @@ function install(client,guild,pool){
     ready=true;
    }
    void calendar.refresh();
+   await cleanupCalendar(pool,client,guild).catch(e=>console.error('Calendário: limpeza',e.code||e.name));
    for(let j=0;j<12;j++)if(!await deliver(pool,guild,async(id,body)=>(await get(id)).send(body)))break;
   }catch(e){console.error('Agenda: serviço',e.code||e.name);}
   finally{busy=false;}
@@ -234,4 +255,4 @@ function install(client,guild,pool){
  });
  return Object.assign(()=>ready,{calendar:calendar.ready});
 }
-module.exports={notifyCalendar,install,parse,format,form,panel,allowed,change,deliver,notice,list,migrate,schools,ensurePanel,handle};
+module.exports={cleanupCalendar,notifyCalendar,install,parse,format,form,panel,allowed,change,deliver,notice,list,migrate,schools,ensurePanel,handle};

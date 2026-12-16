@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261216.1` · **Hospedagem** Railway
+**Versão do Corvo** `20261216.2` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -8,10 +8,12 @@ Bot do Discord do **Colégio de Winterhold** para registro de personagens, gest�
 
 > Os links exigem acesso ao servidor e aos respectivos canais. O projeto usa IDs específicos do Colégio de Winterhold (`1581867137860108483`).
 
+Consulte o [histórico de versões](CHANGELOG.md).
+
 ## Primeiros passos no Discord
 
 1. **Escolha seu idioma.** Em 📜・registro-de-personagem, selecione Português (Brasil) ou Español. Todos os membros humanos, inclusive a Staff, precisam escolher um idioma para interagir com o Corvo. Você pode trocar a preferência no mesmo painel sem refazer a ficha.
-2. **Registre seu personagem.** Clique em **Registrar personagem**. Na primeira etapa, informe nome, raça e idade em anos. Na segunda, preencha cidadania, facção/clã/corte e profissão. Todos os campos são obrigatórios. Use dados fictícios. Nome e raça juntos podem ter até 29 caracteres.
+2. **Registre seu personagem.** Clique em **Registrar personagem**. Na primeira etapa, informe nome e idade em anos e escolha uma das dez raças no menu obrigatório. O nome da raça é igual em português e espanhol. Trocar o idioma preserva o apelido. Na segunda, preencha cidadania, facção/clã/corte e profissão. Todos os campos são obrigatórios. Use dados fictícios. Nome e raça juntos podem ter até 29 caracteres.
 3. **Confira a ficha.** Use **Minha ficha** para continuar um rascunho, retomar uma finalização interrompida ou consultar o cadastro concluído. O Corvo define o apelido no formato `Nome | Raça` e publica a ficha nos arquivos da [Staff](https://discord.com/channels/1581867137860108483/1582195527976751106) e do [Conselho Arcano](https://discord.com/channels/1581867137860108483/1582195529356415167). Conselheiros e Arquimago têm acesso de leitura ao segundo arquivo.
 4. **Solicite admissão** em [📩・solicitações](https://discord.com/channels/1581867137860108483/1581897829939679342) com a ficha concluída. Clique em **Solicitar admissão** e acompanhe o pedido em **Consultar solicitação**. O Corvo responde no idioma salvo.
 5. **Escolha uma escola** quando tiver um cargo elegível. As opções são Destruição, Conjuração, Restauração, Ilusão e Alteração. A escolha substitui a escola anterior. Membros suspensos não podem usar o menu.
@@ -42,7 +44,7 @@ O Corvo compara a entrada atual com o vínculo salvo. Quando alguém falta na li
 
 ## Aulas e calendário
 
-Ao agendar, alterar ou cancelar uma aula pelo painel, o Corvo envia um único `@here` acima do aviso bilíngue em 📅・calendário-acadêmico. O painel semanal continua no lugar. Lembretes, consultas, reinicializações, deploys e salvamentos sem mudanças não acionam essa menção.
+Ao agendar, alterar ou cancelar uma aula pelo painel, o Corvo envia um único `@here` acima do aviso bilíngue em 📅・calendário-acadêmico. Os avisos no calendário são temporários. A partir do horário de início, o Corvo apaga somente os próprios avisos vinculados à aula. Se houver remarcação, vale o novo horário. Em cancelamentos, vale o último horário agendado. O painel semanal e os avisos nas escolas continuam no lugar. Lembretes, consultas, reinicializações, deploys e salvamentos sem mudanças não acionam essa menção.
 
 O bot precisa de permissão para mencionar todos no calendário. O campo `versao_notificada` reserva cada alteração antes do envio. Se o Discord falhar após a reserva, confira o canal e os logs. O Corvo evita repetir a menção automaticamente.
 
@@ -138,6 +140,7 @@ Para preparar o esquema inicial e gravar a configuração do servidor, execute `
 | [role-hold.js](role-hold.js) | Guarda os cargos em `corvo.character_sessions.held_roles` antes da retirada e confirma a devolução no Discord antes de limpar a lista. Ative `holds_enabled` na configuração do servidor após retirar versões antigas. Evite alterar cargos acadêmicos durante a retenção, pois vale a lista original. |
 | [timeout-role.js](timeout-role.js) | Registra a atribuição automática em `corvo.character_sessions.timeout_role` e sincroniza Suspenso com o Discord na inicialização, nos eventos e a cada hora. Confere novamente o prazo antes da remoção. Requer Gerenciar Cargos e posição acima de Suspenso. |
 | [admission.js](admission.js) e [admission.sql](admission.sql) | Histórico, ficha no momento do pedido e decisões em `public.corvo_admissoes`. O painel fica em `corvo.registration_config.admission_panel`. |
+| [races.js](races.js) | Lista oficial e correspondências antigas. Execute `node normalize-races.js` para revisar e acrescente `--apply` para normalizar somente a raça das fichas reconhecidas em uma transação. |
 | [pre-entry.js](pre-entry.js) | Atribuição e remoção do cargo Registro Pendente, sem editar permissões de membros. |
 | [channel-roles.js](channel-roles.js) | Atualizações pontuais dos cargos gerenciados nos avisos e no calendário. As regras individuais existentes e as regras manuais do cargo Registro Pendente ficam fora da sincronização. |
 | [member-audit.js](member-audit.js) | Auditoria de entradas e saídas e atribuição de Visitante. |
@@ -169,7 +172,7 @@ As integrações usam esquemas isolados e desfazem as transações. Confira o to
 
 ## GitHub Actions e Railway
 
-Antes de cada push, atualize este README com as mudanças da entrega e confira a versão em `index.js`. Inclua a documentação no mesmo envio.
+Antes de cada push, atualize este README com as mudanças da entrega e confira a versão em `index.js`. Inclua a documentação no mesmo envio. A integração contínua verifica a alteração do README e a versão a cada push na main.
 
 1. [Corvo CI](.github/workflows/ci.yml) executa os testes em Node.js 24 e PostgreSQL 16 em pull requests, envios para `main` e execuções manuais.
 2. A Railway publica a partir de `main`. Confira o commit e o estado do deploy no serviço Corvo-de-Winterhold em produção.

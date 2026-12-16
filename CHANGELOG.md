@@ -1,0 +1,12 @@
+# Histórico do Corvo de Winterhold
+
+## 20261216.2 · 16/12/2026
+
+- O formulário de registro agora oferece dez raças em um menu obrigatório na primeira etapa.
+- Os nomes das raças permanecem iguais em português e espanhol nas fichas, nos apelidos e na admissão.
+- Fichas antigas com equivalências conhecidas podem ser normalizadas sem refazer o cadastro.
+- Os avisos de aula no calendário são removidos após o início previsto, inclusive depois de uma reinicialização.
+
+## 20261216.1 · 16/12/2026
+
+- O calendário avisa os alunos quando uma aula é agendada, alterada ou cancelada.

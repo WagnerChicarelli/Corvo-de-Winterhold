@@ -77,7 +77,7 @@ async function retire(db,m,request){
   if(!state)throw Error('Membership changed');
   await db.query('DELETE FROM corvo.registration_invites WHERE guild_id=$1 AND user_id=$2',[g,u]);
   await db.query(`INSERT INTO public.corvo_pd(guild_id,discord_user_id,personagem_id_anterior,nome_personagem,raca,motivo,responsavel_discord_id)
-   VALUES($1,$2,$3,$4,$5,$6,$7)`,[g,u,record.character_id,record.data.nome,record.data.raca,request.reason,request.actor]);
+   VALUES($1,$2,$3,$4,$5,$6,$7)`,[g,u,record.character_id,record.data.nome,require('./races').display(record.data.raca),request.reason,request.actor]);
   await cancelAdmissions(db,g,u,'Morte permanente',request.actor);
   await queue(db,record,state.epoch);
   return true;

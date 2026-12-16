@@ -13,7 +13,7 @@ function definition(){
 function identity(name,race,reason,label){
  return [
   {name:label('registration.fields.name'),value:escapeMarkdown(name),inline:true},
-  {name:label('registration.fields.race'),value:escapeMarkdown(race),inline:true},
+  {name:label('registration.fields.race'),value:escapeMarkdown(require('./races').display(race)),inline:true},
   {name:label('pd.reason'),value:escapeMarkdown(reason)}
  ];
 }

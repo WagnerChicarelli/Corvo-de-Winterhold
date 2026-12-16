@@ -46,7 +46,8 @@ test('equipe, botões e traduções',()=>{
   assert.match(a.resultText('approved_student'),l==='es'?/Alumno/:/Aluno/);
   assert.match(a.resultText('approved_listener'),l==='es'?/Oyente/:/Ouvinte/);
  });
- const card=a.card({id:'x',profile:{...data,nome:'@everyone <@123>'},user_id:'u',created_at:new Date(),status:'pending'},true);
+ const card=a.card({id:'x',profile:{...data,raca:'Orsimer',nome:'@everyone <@123>'},user_id:'u',created_at:new Date(),status:'pending'},true);
+ assert.match(JSON.stringify(card.embeds),/Orc/);assert.doesNotMatch(JSON.stringify(card.embeds),/Orsimer/);
  assert.equal(card.content,'@here');assert.deepEqual(card.allowedMentions,{parse:['everyone']});
  assert.doesNotMatch(card.embeds[0].data.description,/@everyone|<@123>/);
  assert.deepEqual(card.components[0].components.map(x=>x.style),[1,3,4]);

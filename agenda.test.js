@@ -50,7 +50,7 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   const clientDiscord={channels:{fetch:async id=>{
    assert.equal(id,'1582171501237374976');
    return {guildId:'fake',guild:{members:{me:{}}},permissionsFor:()=>({has:bits=>permitted&&bits.includes('MentionEveryone')}),
-    send:async body=>notices.push(body)};
+    send:async body=>({id:String(notices.push(body))})};
   }}};
   const ping=lesson=>a.notifyCalendar(api,clientDiscord,'fake',lesson);
   await assert.rejects(ping(saved),/permissão/);
@@ -95,6 +95,17 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   assert.match(log.at(-1)[1],/cancelada/);
   assert.equal((await a.list(api,'fake','1',roles,0)).components.length,0);
   assert.doesNotMatch(await read(),/Teste/);
+  const deleted=[];
+  const cleanup=()=>a.cleanupCalendar(api,{user:{id:'bot'},channels:{fetch:async()=>({guildId:'fake',messages:{
+   fetch:async({message:id})=>{
+    if(id==='2')throw {code:10008};
+    return {author:{id:id==='other'?'other':'bot'},content:'@here',embeds:[{}],components:id==='panel'?[{}]:[],delete:async()=>deleted.push(id)};
+   }
+  }})}},'fake');
+  assert.equal(await cleanup(),false);
+  await query("UPDATE public.corvo_aulas SET inicio=now()-interval '1 minute',avisos_calendario=avisos_calendario||ARRAY['other','panel'] WHERE id=$1",[saved.id]);
+  assert.ok(await cleanup());assert.deepEqual(deleted,['1','3']);
+  assert.equal(await cleanup(),false);
   let sent=0;
   const channel={id:'fake',messages:{fetch:async id=>assert.equal(id,'10')},send:async()=>{sent++;return {id:'10'}}};
   await a.ensurePanel(api,channel);await a.ensurePanel(api,channel);

@@ -23,3 +23,4 @@ ALTER TABLE public.corvo_painel ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.corvo_aulas,public.corvo_avisos,public.corvo_painel FROM anon, authenticated;
 
 ALTER TABLE public.corvo_aulas ADD COLUMN IF NOT EXISTS versao_notificada integer NOT NULL DEFAULT 0;
+ALTER TABLE public.corvo_aulas ADD COLUMN IF NOT EXISTS avisos_calendario text[] NOT NULL DEFAULT '{}';

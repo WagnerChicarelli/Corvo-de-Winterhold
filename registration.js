@@ -95,8 +95,10 @@ const fields=[
  ['nome','registration.fields.name',26],['raca','registration.fields.race',25],['idade','registration.fields.age',6],
  ['cidadania','registration.fields.citizenship',90],['faccao','registration.fields.faction',100],['profissao','registration.fields.profession',100]
 ];
-const nickname=data=>data.nome+' | '+data.raca;
-const {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,LabelBuilder,TextInputBuilder,TextInputStyle}=require('discord.js');
+const races=require('./races');
+const nickname=data=>data.nome+' | '+races.display(data.raca);
+const fieldValue=(data,id)=>escapeMarkdown(id==='raca'?races.display(data[id]):data[id]);
+const {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,LabelBuilder,StringSelectMenuBuilder,TextInputBuilder,TextInputStyle}=require('discord.js');
 function panel(){return run('both',publicPanel);}
 function publicPanel(){
  const action=(id,label,style)=>new ButtonBuilder().setCustomId('reg:'+id).setLabel(label).setStyle(style);
@@ -106,9 +108,14 @@ function publicPanel(){
  components:[new ActionRowBuilder().addComponents(action('start',t('registration.open'),ButtonStyle.Primary),action('mine',t('registration.consult'),ButtonStyle.Secondary))]};
 }
 function modal(step,data={},epoch=''){
- const examples=['Elara','Nord','25','Whiterun',t('registration.group'),'Alquimista'];
+ const examples=['Elara',null,'25','Whiterun',t('registration.group'),'Alquimista'];
  return new ModalBuilder().setTitle(step===1?t('registration.identity'):t('registration.ties')).setCustomId('reg:save:'+step+':'+epoch)
   .addLabelComponents(...fields.slice((step-1)*3,step*3).map(([id,label,max],j)=>{
+   if(id==='raca'){
+    const menu=new StringSelectMenuBuilder().setCustomId(id).setRequired(true).setMinValues(1).setMaxValues(1)
+     .setPlaceholder(t('registration.racePlaceholder')).addOptions(races.options(data.raca));
+    return new LabelBuilder().setLabel(t(label)).setStringSelectMenuComponent(menu);
+   }
    const input=new TextInputBuilder().setCustomId(id).setStyle(TextInputStyle.Short)
     .setPlaceholder(examples[(step-1)*3+j]).setRequired(true).setMinLength(id==='idade'?1:2).setMaxLength(max);
    if(data[id])input.setValue(data[id]);
@@ -119,11 +126,26 @@ function mine(record){
  if(!record)return {content:t('registration.empty'),components:row(button('begin',t('registration.begin')))};
  const draft=record.stage==='draft',done=record.stage==='done';
  return {embeds:[{title:done?t('registration.mine'):draft?t('registration.saved'):t('registration.unfinished'),color:0x5865f2,
-  fields:fields.filter(([key])=>record.data[key]).map(([id,name])=>({name:t(name),value:escapeMarkdown(record.data[id])}))}],
+  fields:fields.filter(([key])=>record.data[key]).map(([id,name])=>({name:t(name),value:fieldValue(record.data,id)}))}],
   components:draft?row(button('next',t('registration.resume')),button('edit',t('registration.correct'))):done?[]:row(button('retry',t('registration.retry')))};
 }
 class Invalid extends Error{}
-function validate(data,step){return validateFields(data,step*3);}
+function readStep(inputs,step,previous={}){
+ if(![1,2].includes(step))throw new Invalid(t('registration.reopen'));
+ const data={...previous};
+ for(const [id] of fields.slice((step-1)*3,step*3)){
+  if(id!=='raca'){data[id]=inputs.getTextInputValue(id);continue;}
+  try{data.raca=races.selected(inputs.getStringSelectValues(id));}
+  catch{throw new Invalid(t('registration.racePlaceholder'));}
+  if(!data.raca)throw new Invalid(t('registration.racePlaceholder'));
+ }
+ if(step===2)data.raca=races.canonical(previous.raca);
+ return data;
+}
+function validate(data,step){
+ if(![1,2].includes(step)||!races.official(data.raca))throw new Invalid(t('registration.racePlaceholder'));
+ return validateFields(data,step*3);
+}
 function validateFields(data,count){
  const clean={};
  for(const [id,label,max] of fields.slice(0,count)){
@@ -186,7 +208,7 @@ async function finish(db,m,cfg,record){
   const existing=await findMessage(channel,msg=>msg.embeds[0]?.footer?.text===tag);
   const msg=existing||await channel.send({allowedMentions:quiet,flags:MessageFlags.SuppressNotifications,
    nonce:(council?'c':'s')+record.character_id.slice(0,22),enforceNonce:true,embeds:[{title:both('registration.title'),color:0x5865f2,footer:{text:tag},
-   fields:fields.map(([id,name])=>({name:both(name),value:escapeMarkdown(record.data[id])}))}]});
+   fields:fields.map(([id,name])=>({name:both(name),value:fieldValue(record.data,id)}))}]});
   if(!council){
    await db.query("UPDATE corvo.characters SET message_id=$3 WHERE guild_id=$1 AND user_id=$2 AND stage='named'",[...key,msg.id]);
    continue;
@@ -285,7 +307,7 @@ function install(client,g,pool){
    const record=await get(pool,g,i.user.id);
    if(record?.stage==='done')return i.reply({...privateReply,content:t('registration.done')});
    if(!record||record.stage==='draft'){
-    const step=record&&action!=='edit'?2:1;
+    const step=record&&action!=='edit'&&races.canonical(record.data.raca)?2:1;
     const state=await life.session(pool,g,i.user.id);
     if(!state||+state.joined_at!==i.member.joinedTimestamp||await life.blocked(pool,g,i.user.id))
      return i.reply({...privateReply,content:t('pd.wait')});
@@ -299,8 +321,7 @@ function install(client,g,pool){
    if(i.isModalSubmit()&&action==='save'&&(!record||record.stage==='draft')){
     const step=Number(part);
     if(step===2&&!record)throw new Invalid(t('registration.reopen'));
-    const data={...record?.data};
-    for(const [id] of fields.slice((step-1)*3,step*3))data[id]=i.fields.getTextInputValue(id);
+    const data=readStep(i.fields,step,record?.data);
     record=await save(db,g,m.id,data,step);
    }
    if(!record)return {content:t('registration.start')};
@@ -327,4 +348,4 @@ function install(client,g,pool){
  });
  return ()=>ready;
 }
-module.exports={findMessage,checkArchive,fields,panel,mine,install,validate,report,pending,modal,save,get,finish,migrate,mark,roster,command,setup,locked};
+module.exports={readStep,nickname,findMessage,checkArchive,fields,panel,mine,install,validate,report,pending,modal,save,get,finish,migrate,mark,roster,command,setup,locked};

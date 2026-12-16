@@ -50,7 +50,7 @@ const stamp=d=>'<t:'+Math.floor(+new Date(d)/1000)+':F>';
 function card(a,ping=false){
  const [color,status]=states[a.status],done=a.status!=='pending',d=a.profile;
  const line='━━━━━━━━━━━━━━━━━━━━';
- const fields=[['Nome do personagem',clean(d.nome)],['Raça',clean(d.raca)],['Jogador','<@'+a.user_id+'>'],
+ const fields=[['Nome do personagem',clean(d.nome)],['Raça',clean(require('./races').display(d.raca))],['Jogador','<@'+a.user_id+'>'],
   ['ID do jogador',a.user_id],['Idade',clean(d.idade)],['Cidadania',clean(d.cidadania)],
   ['Facção / Clã / Corte',clean(d.faccao)],['Profissão',clean(d.profissao)],
   ['Situação acadêmica atual',a.initial_role],['Data da solicitação',stamp(a.created_at)],['Status',status]];

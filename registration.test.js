@@ -45,6 +45,13 @@ test('persistência e recuperação sem duplicar registro, apelido ou publicaç�
   const schema='test_registry_'+process.pid;
   const db={query:(sql,args)=>conn.query(sql.replace(/\bcorvo\b/g,schema).replaceAll('public.',schema+'.'),args)};
   await r.migrate(db);await r.migrate(db);await require('./character-lifecycle').migrate(db);
+  const normalize=()=>require('./normalize-races').normalize({query:(sql,args)=>db.query(({BEGIN:'SAVEPOINT races',COMMIT:'RELEASE SAVEPOINT races',ROLLBACK:'ROLLBACK TO SAVEPOINT races'})[sql]||sql,args)},'guild',true);
+  for(const race of ['Orsimer','Desconhecida'])await db.query("INSERT INTO corvo.characters(guild_id,user_id,data,stage) VALUES('guild',$1,$2,'draft')",[race,{...data,raca:race}]);
+  const report=await normalize();
+  assert.equal(report.changes.length,1);assert.equal(report.review.length,1);
+  assert.deepEqual((await r.get(db,'guild','Orsimer')).data,{...data,raca:'Orc'});
+  assert.equal((await r.get(db,'guild','Desconhecida')).data.raca,'Desconhecida');
+  assert.equal((await normalize()).changes.length,0);
   const save=(values,step)=>r.save(db,'guild','user',values,step);
   const get=()=>r.get(db,'guild','user');
   await save(data,1);assert.equal((await get()).stage,'draft');
@@ -80,7 +87,7 @@ test('painel, seis campos e consulta individual',()=>{
  assert.deepEqual(buttons.map(c=>c.custom_id),['reg:start','reg:mine']);
  const controls=[1,2].flatMap(step=>r.modal(step,data).toJSON().components.map(x=>x.component));
  assert.deepEqual(controls.map(x=>x.custom_id),Object.keys(data));
- assert.ok(controls.every(x=>x.required&&x.value===data[x.custom_id]));
+ assert.ok(controls.every(x=>x.required&&(x.custom_id==='raca'?x.options.find(o=>o.default)?.value==='nord':x.value===data[x.custom_id])));
  assert.equal(r.mine({stage:'done',data}).components.length,0);
  assert.equal(r.mine({stage:'draft',data}).components[0].components[0].custom_id,'reg:next');
 });

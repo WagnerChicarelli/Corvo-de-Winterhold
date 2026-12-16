@@ -14,6 +14,7 @@
   "registration.none": "sem membros obrigados",
   "registration.page": "Página ",
   "registration.fields.name": "Nome do personagem",
+  "registration.racePlaceholder": "Selecione a raça do seu personagem",
   "registration.fields.race": "Raça do personagem",
   "registration.fields.age": "Idade do personagem em anos",
   "registration.fields.citizenship": "Cidadania",
