@@ -1,0 +1,60 @@
+const ROLE_IDS = Object.freeze({
+  STAFF: '1581897774822068396',
+  ARCH: '1581897775904202862',
+  COUNCIL: '1581897777217019964',
+  PROFESSOR: '1581897781981741157',
+  RESEARCHER: '1581897783558803468',
+  STUDENT: '1581897785140314243',
+  LISTENER: '1581897785869869119',
+  VISITOR: '1581897788101361774',
+  NOVICE: '1581897806212370442',
+  APPRENTICE: '1581897805247553606',
+  ADEPT: '1581897801988702348',
+  SPECIALIST: '1581897798515687586',
+  MASTER: '1581897792643932211',
+  DESTRUCTION: '1581897807164350544',
+  CONJURATION: '1581897808120778803',
+  RESTORATION: '1581897808703787222',
+  ILLUSION: '1581897812596101120',
+  ALTERATION: '1581897813296681152',
+  CANDIDATE: '1581897791112745080',
+  SUSPENDED: '1581897789636354229',
+  PENDING: '1582194953101115493',
+});
+const {
+  STAFF,
+  ARCH,
+  COUNCIL,
+  PROFESSOR,
+  RESEARCHER,
+  STUDENT,
+  LISTENER,
+  VISITOR,
+  MASTER,
+  SPECIALIST,
+  ADEPT,
+  APPRENTICE,
+  NOVICE,
+  DESTRUCTION,
+  CONJURATION,
+  RESTORATION,
+  ILLUSION,
+  ALTERATION,
+} = ROLE_IDS;
+const degrees = Object.freeze([MASTER, SPECIALIST, ADEPT, APPRENTICE, NOVICE]);
+const schools = Object.freeze([DESTRUCTION, CONJURATION, RESTORATION, ILLUSION, ALTERATION]);
+const base = [STUDENT, LISTENER, VISITOR, ...degrees, ...schools];
+/** @type {Map<string,Set<string>>} */
+const grants = new Map([
+  [ARCH, new Set([COUNCIL, PROFESSOR, RESEARCHER, ...base])],
+  [COUNCIL, new Set([PROFESSOR, RESEARCHER, ...base])],
+  [PROFESSOR, new Set(base)],
+]);
+/** @param {string[]} roles @param {string} role @param {string} action */
+function canManage(roles, role, action) {
+  return (
+    (action === 'adicionar' || action === 'remover') &&
+    (roles.includes(STAFF) || roles.some((id) => grants.get(id)?.has(role)))
+  );
+}
+module.exports = { ROLE_IDS, schools, degrees, canManage };

@@ -172,7 +172,7 @@ function canInteract(pref,m,ids){
  return !!(pref?.locale&&ids&&!pref.pendente&&held(m,ids).join()===pref.locale);
 }
 function install(client,g,pool){
- const {locked,roster}=require('./registration');
+ const {locked}=require('./registration');
  let cfg,busy=false,ready=false;
  const guild=()=>client.guilds.cache.get(g);
  const log=e=>console.error('Language',e.code||e.name);
@@ -195,7 +195,7 @@ function install(client,g,pool){
     await school(guild());
     await guides(guild()).catch(log);
    }
-   const {members}=await roster(guild(),pool);
+   const members=await require('./infra/members').listMembers(guild());
    const saved=await pool.query('SELECT discord_user_id,locale,entrada,pendente FROM public.corvo_idiomas WHERE guild_id=$1',[g]);
    const rows=new Map(saved.rows.map(r=>[r.discord_user_id,r]));
    for(const m of members){

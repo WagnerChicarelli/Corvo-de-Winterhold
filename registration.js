@@ -16,14 +16,7 @@ const migrate=db=>db.query(readFileSync(__dirname+'/registration.sql','utf8'));
 const staff=m=>m.roles.cache.has(STAFF);
 const pending=(m,record)=>!m.user.bot&&!staff(m)&&record?.stage!=='done';
 async function roster(guild,pool){
- const members=[];
- let after='0';
- for(;;){
-  const page=await guild.members.list({limit:1000,after,cache:false});
-  members.push(...page.values());
-  if(page.size<1000)break;
-  after=page.lastKey();
- }
+ const members=await require('./infra/members').listMembers(guild);
  const result=await pool.query('SELECT user_id,stage FROM corvo.characters WHERE guild_id=$1',[guild.id]);
  return {members,records:new Map(result.rows.map(r=>[r.user_id,r]))};
 }

@@ -1,5 +1,5 @@
 'use strict';
-const {t,both,run,command:translateCommand}=require('./i18n');
+const {t,run}=require('./i18n');
 const {syncRoles}=require('./channel-roles');
 const {Routes, PermissionFlagsBits:P, MessageFlags, escapeMarkdown}=require('discord.js');
 const category='1581897858859147396', staff='1581897774822068396';

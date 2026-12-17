@@ -30,5 +30,5 @@ if(require.main===module){
    const {changes,review}=await normalize(db,process.env.GUILD_ID,apply);
    console.log({apply,changes:changes.map(({from,to})=>[from,to]),review});
   }finally{db.release();}
- })().catch(e=>{console.error(e.code||e.name);process.exitCode=1;}).finally(()=>pool.end());
+ })().catch(e=>{console.error(e.code||e.name);process.exitCode=1;}).finally(()=>pool.end()).catch(()=>{console.error('Database close failed');process.exitCode=1;});
 }

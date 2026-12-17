@@ -1,5 +1,5 @@
 ﻿const assert=require('node:assert/strict');
-const {resolve,getDemotionAdds,STUDENT,PROFESSOR,ARCH,COUNCIL,VISITOR,LISTENER,RESEARCHER,MASTER,degrees}=require('./exclusive-roles');
+const {resolve,getDemotionAdds,STUDENT,PROFESSOR,ARCH,COUNCIL,VISITOR,RESEARCHER,MASTER,degrees}=require('./exclusive-roles');
 const set=(...x)=>new Set(x);
 assert.deepEqual(getDemotionAdds(set(ARCH),set()),[COUNCIL]);
 assert.deepEqual(getDemotionAdds(set(COUNCIL),set()),[PROFESSOR]);

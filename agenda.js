@@ -1,5 +1,5 @@
 'use strict';
-const {t,both,run,command:translateCommand}=require('./i18n');
+const {t,both,run}=require('./i18n');
 const {ActionRowBuilder,ButtonBuilder,ButtonStyle,ModalBuilder,LabelBuilder,
   TextInputBuilder,TextInputStyle,StringSelectMenuBuilder,MessageFlags,escapeMarkdown}=require('discord.js');
 const {readFileSync}=require('node:fs');
@@ -195,7 +195,8 @@ async function handle(i,pool,guild,tick){
    const field=k=>i.fields.getTextInputValue(k).trim();
    data={tema:field('theme'),escola:i.fields.getStringSelectValues('school')[0],inicio:parse(field('day'),field('time'))};
   }else if(action!=='cancel'||!i.isButton())throw new InputError(t('agenda.invalidAction'));
-  const a=await change(pool,{guild,id,version,actor,roles,data});
+  const fresh=await i.guild.members.fetch({user:actor,force:true});
+  const a=await change(pool,{guild,id,version,actor,roles:fresh.roles.cache,data});
   if(a.unchanged)return await i.editReply(reply(t('agenda.unchanged')));
   void tick(a);
   await i.editReply({content:(a.cancelada?t('agenda.cancelled'):id==='0'?t('agenda.scheduled'):t('agenda.edited'))+' • '+t('agenda.school.'+a.escola)+' • '+format(a.inicio).join(t('agenda.at'))+t('agenda.queued'),allowedMentions:quiet});

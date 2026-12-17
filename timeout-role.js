@@ -1,6 +1,6 @@
 'use strict';
 const HOUR=3600000;
-const SUSPENDED='1581897789636354229';
+const {SUSPENDED}=require('./domain/access').ROLE_IDS;
 const until=m=>m.communicationDisabledUntilTimestamp||0;
 const held=m=>m.roles.cache.has(SUSPENDED);
 

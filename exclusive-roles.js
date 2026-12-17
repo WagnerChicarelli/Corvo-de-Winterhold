@@ -1,18 +1,13 @@
-const {t,both,run,command:translateCommand}=require('./i18n');
-const institutional=['1581897775904202862','1581897783558803468','1581897785140314243','1581897785869869119','1581897788101361774'];
-const PROFESSOR='1581897781981741157';
-// Highest first, independently of Discord role positions and event order.
-const degrees=['1581897792643932211','1581897798515687586','1581897801988702348','1581897805247553606','1581897806212370442'];
-const schools=['1581897807164350544','1581897808120778803','1581897808703787222','1581897812596101120','1581897813296681152'];
-const LISTENER='1581897785869869119';
-const STUDENT='1581897785140314243',NOVICE='1581897806212370442';
-const RESEARCHER='1581897783558803468',MASTER='1581897792643932211';
-const SENIOR_ACADEMIC=[PROFESSOR,'1581897777217019964','1581897775904202862'];
+const {both}=require('./i18n');
+const {ROLE_IDS,degrees,schools}=require('./domain/access');
+const {STAFF,ARCH,COUNCIL,CANDIDATE,VISITOR,PROFESSOR,LISTENER,STUDENT,NOVICE,RESEARCHER,MASTER,PENDING}=ROLE_IDS;
+const institutional=[ARCH,RESEARCHER,STUDENT,LISTENER,VISITOR];
+const SENIOR_ACADEMIC=[PROFESSOR,COUNCIL,ARCH];
 const {SUSPENDED,installTimeouts}=require('./timeout-role');
-const STAFF='1581897774822068396',ARCH='1581897775904202862',COUNCIL='1581897777217019964',CANDIDATE='1581897791112745080',VISITOR='1581897788101361774',AUDIT='1581922200166867106';
+const AUDIT='1581922200166867106';
 const exclusive=[...institutional,COUNCIL,PROFESSOR,...degrees,...schools,CANDIDATE];
 const managed=new Set([...exclusive,STAFF]);
-const PENDING='1582194953101115493';
+
 const paused=m=>m.roles.cache.has(PENDING)||m.roles.cache.has(SUSPENDED)||m.communicationDisabledUntilTimestamp>Date.now()||require('./role-hold').working.has(m.id);
 function needsNovice(ids){
  return ids.has(STUDENT)&&![PENDING,STAFF,SUSPENDED,...SENIOR_ACADEMIC,...degrees].some(id=>ids.has(id));
@@ -115,8 +110,7 @@ function install(client,guildId,pool){
   const task=(queues.get(key)||Promise.resolve()).then(work)
    .catch(e=>console.error('Role compatibility failed:',e.code||e.name));
   queues.set(key,task);
-  task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
-  return task;
+  return task.finally(()=>{if(queues.get(key)===task)queues.delete(key);});
  }
  const timeouts=installTimeouts(client,guildId,enqueue,pool);
  function recover(member){
