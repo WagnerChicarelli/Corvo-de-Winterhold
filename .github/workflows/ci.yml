@@ -42,7 +42,9 @@ jobs:
           node <<'JS'
           const read = path => require('fs').readFileSync(path,'utf8');
           const version = read('index.js').match(/const BUILD_NUMBER='([0-9.]+)'/)[1];
-          if(!read('README.md').includes('**Versão do Corvo** `'+version+'`')) throw Error('Versão do README divergente');
+          const doc = read('README.md');
+          if(/https?:\/\/|\]\(|\b\d{17,20}\b/i.test(doc)) throw Error('Remova links e IDs do Discord do README');
+          if(!doc.includes('**Versão do Corvo** `'+version+'`')) throw Error('Versão do README divergente');
           JS
       - uses: actions/setup-node@v4
         with:

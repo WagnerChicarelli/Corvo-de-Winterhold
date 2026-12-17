@@ -4,3 +4,16 @@
 node_modules/
 *.sqlite
 *.log
+.envrc
+.npmrc
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.bak
+*.backup*
+*.before-*
+*.sqlite-*
+*.db
+.railway/

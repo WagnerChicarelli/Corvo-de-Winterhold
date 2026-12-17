@@ -1,5 +1,9 @@
 # Histórico do Corvo de Winterhold
 
+## 20261217.1 · 17/12/2026
+
+- Removidos links e identificadores do README e reforçadas as verificações de publicação.
+
 ## 20261216.2 · 16/12/2026
 
 - O formulário de registro agora oferece dez raças em um menu obrigatório na primeira etapa.
