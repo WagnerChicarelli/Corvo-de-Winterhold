@@ -4,8 +4,15 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node --check index.js && node exclusive-roles.test.js && node base-role-rules.test.js && node --test races.test.js role-hold.test.js timeout-role.test.js agenda.test.js calendar.test.js registration.test.js language.test.js staff-actions.test.js character-lifecycle.test.js member-audit.test.js pre-entry.test.js admission.test.js",
-    "start": "node index.js"
+    "test": "node --check index.js && node exclusive-roles.test.js && node base-role-rules.test.js && node --test races.test.js role-hold.test.js timeout-role.test.js agenda.test.js calendar.test.js registration.test.js language.test.js staff-actions.test.js character-lifecycle.test.js member-audit.test.js pre-entry.test.js admission.test.js quality.test.js",
+    "start": "node index.js",
+    "lint": "node tools/lint.js",
+    "lint:fix": "npm run lint -- --fix",
+    "format": "prettier domain infra tools quality.test.js test-db.js eslint.config.js tsconfig.json .prettierrc.json --write",
+    "format:check": "prettier domain infra tools quality.test.js test-db.js eslint.config.js tsconfig.json .prettierrc.json --check",
+    "typecheck": "tsc --noEmit",
+    "security": "npm audit --audit-level=high",
+    "test:coverage": "node --test --experimental-test-coverage --test-coverage-exclude=\"**/*.test.js\" --test-coverage-exclude=\"**/node_modules/**\" --test-coverage-lines=73 --test-coverage-branches=85 --test-coverage-functions=88 \"*.test.js\""
   },
   "keywords": [],
   "author": "",
@@ -17,8 +24,14 @@
     "pg": "^8.23.1"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-promise": "7.3.0",
+    "eslint-plugin-security": "4.2.1",
+    "globals": "17.15.0",
+    "prettier": "3.10.3",
     "typescript": "^7.0.2"
   },
   "engines": {

@@ -83,7 +83,7 @@ test('painéis bilíngues, lembrete único e limites dos componentes',async()=>{
  ]))));
 });
 test('escolha e recuperação da preferência no PostgreSQL',{skip:!process.env.AGENDA_TEST_DB},async()=>{
- const pool=process.env.AGENDA_TEST_DB==='supabase'?require('./db'):new (require('pg').Pool)({connectionString:process.env.AGENDA_TEST_DB});
+ const pool=require('./test-db').testPool();
  const conn=await pool.connect();
  try{
   await conn.query('BEGIN');

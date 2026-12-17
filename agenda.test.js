@@ -30,7 +30,7 @@ test('permissões e menções',()=>{
  }
 });
 test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_TEST_DB},async()=>{
- const pool=process.env.AGENDA_TEST_DB==='supabase'?require('./db'):new (require('pg').Pool)({connectionString:process.env.AGENDA_TEST_DB});
+ const pool=require('./test-db').testPool();
  const db=await pool.connect();
  try{
   await db.query('BEGIN');

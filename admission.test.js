@@ -53,7 +53,7 @@ test('equipe, botões e traduções',()=>{
  assert.deepEqual(card.components[0].components.map(x=>x.style),[1,3,4]);
 });
 test('admissões no PostgreSQL com Discord simulado',{skip:!process.env.AGENDA_TEST_DB},async t=>{
- const pool=process.env.AGENDA_TEST_DB==='supabase'?require('./db'):new (require('pg').Pool)({connectionString:process.env.AGENDA_TEST_DB});
+ const pool=require('./test-db').testPool();
  const conn=await pool.connect(),schema='test_admit_'+process.pid;
  const query=(sql,args)=>conn.query(({BEGIN:'SAVEPOINT operation',COMMIT:'RELEASE SAVEPOINT operation',ROLLBACK:'ROLLBACK TO SAVEPOINT operation'})[sql]||
   sql.replace(/\bcorvo\b/g,schema).replaceAll('public.',schema+'.'),args);

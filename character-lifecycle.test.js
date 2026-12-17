@@ -42,7 +42,7 @@ test('ausência exige resposta autoritativa, nunca timeout, 403 ou consulta inco
  await assert.rejects(life.live({members:{fetch:async()=>({})}},'u'));
 });
 test('ciclo de vida, PD e entrega em PostgreSQL isolado',{skip:!process.env.AGENDA_TEST_DB,timeout:180000},async t=>{
- const pool=process.env.AGENDA_TEST_DB==='supabase'?require('./db'):new (require('pg').Pool)({connectionString:process.env.AGENDA_TEST_DB});
+ const pool=require('./test-db').testPool();
  const conn=await pool.connect();
  const schema='test_lifecycle_'+process.pid;
  try{

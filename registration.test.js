@@ -38,7 +38,7 @@ test('auditoria paginada exclui Staff e bots do percentual',()=>{
  assert.equal(second.embeds[0].description.match(/<@/g).length,1);
 });
 test('persistência e recuperação sem duplicar registro, apelido ou publicação',{skip:!process.env.AGENDA_TEST_DB},async()=>{
- const pool=process.env.AGENDA_TEST_DB==='supabase'?require('./db'):new (require('pg').Pool)({connectionString:process.env.AGENDA_TEST_DB});
+ const pool=require('./test-db').testPool();
  const conn=await pool.connect();
  try{
   await conn.query('BEGIN');

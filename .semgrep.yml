@@ -1,0 +1,25 @@
+rules:
+  - id: corvo-tls
+    languages: [javascript]
+    severity: ERROR
+    message: Preserve a validação TLS.
+    pattern: "({..., rejectUnauthorized: false, ...})"
+  - id: corvo-exec
+    languages: [javascript]
+    severity: ERROR
+    message: Evite execução dinâmica.
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+  - id: corvo-sql
+    languages: [javascript]
+    severity: ERROR
+    message: Use parâmetros para dados de interação.
+    mode: taint
+    pattern-sources:
+      - pattern: $I.fields.getTextInputValue(...)
+      - pattern: $I.options.getString(...)
+    pattern-sinks:
+      - patterns:
+          - pattern: $DB.query($SQL, ...)
+          - focus-metavariable: $SQL

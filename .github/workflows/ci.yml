@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '17 8 * * 1'
 permissions:
   contents: read
 concurrency:
@@ -12,7 +14,7 @@ concurrency:
 jobs:
   testar:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -26,7 +28,7 @@ jobs:
     env:
       AGENDA_TEST_DB: postgresql://postgres:ci_local@localhost:5432/postgres
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
           fetch-depth: 0
@@ -46,11 +48,81 @@ jobs:
           if(/https?:\/\/|\]\(|\b\d{17,20}\b/i.test(doc)) throw Error('Remova links e IDs do Discord do README');
           if(!doc.includes('**Versão do Corvo** `'+version+'`')) throw Error('Versão do README divergente');
           JS
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 24
           cache: npm
       - run: npm ci --ignore-scripts
       - name: Preparar papéis do banco isolado
         run: psql "$AGENDA_TEST_DB" -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated;'
+      - run: npm ls --all
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run security
       - run: npm test
+      - run: npm run test:coverage
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
+        if: github.event_name == 'pull_request'
+        with:
+          fail-on-severity: high
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Gitleaks
+        run: |
+          curl -fsSL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz -o "$RUNNER_TEMP/gl.tar.gz"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $RUNNER_TEMP/gl.tar.gz" | sha256sum --check
+          tar -xzf "$RUNNER_TEMP/gl.tar.gz" -C "$RUNNER_TEMP" gitleaks
+          "$RUNNER_TEMP/gitleaks" git --redact=100 --log-opts=--all
+          "$RUNNER_TEMP/gitleaks" dir --redact=100 .
+      - name: Semgrep CE
+        run: pipx run --spec semgrep==1.190.0 semgrep scan --oss-only --metrics=off --disable-version-check --error --config .semgrep.yml .
+  codeql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      actions: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          queries: security-extended
+      - uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
+        with:
+          output: sarif
+      - name: Bloquear alertas graves
+        run: |
+          node <<'JS'
+          const fs = require('node:fs');
+          const files = fs.readdirSync('sarif').filter(f=>f.endsWith('.sarif'));
+          if (!files.length) throw Error('SARIF ausente');
+          for(const file of files) for(const run of JSON.parse(fs.readFileSync('sarif/'+file)).runs){
+            const rules = [run.tool.driver,...(run.tool.extensions||[])].flatMap(t=>t.rules||[]);
+            for(const finding of run.results){
+              const rule = rules.find(r=>r.id===finding.ruleId);
+              if(finding.level==='error'||Number(rule?.properties?.['security-severity'])>=7){
+                console.error(finding.ruleId);
+                process.exitCode=1;
+              }
+            }
+          }
+          JS
+  gate:
+    name: Quality Gate
+    needs: [testar, security, codeql]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: test "${{ needs.testar.result }}" = success && test "${{ needs.security.result }}" = success && test "${{ needs.codeql.result }}" = success
