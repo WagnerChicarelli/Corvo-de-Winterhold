@@ -1,5 +1,11 @@
 # Histórico do Corvo de Winterhold
 
+## 20261217.2 · 17/12/2026
+
+- Revalidação de cargos antes de alterações administrativas e gravações de aulas.
+- Consulta compartilhada de membros, encerramento limitado e logs sem dados pessoais nos fluxos revisados.
+- Testes restritos ao PostgreSQL local, análise estática, cobertura, Dependabot e Quality Gate.
+
 ## 20261217.1 · 17/12/2026
 
 - Removidos links e identificadores do README e reforçadas as verificações de publicação.

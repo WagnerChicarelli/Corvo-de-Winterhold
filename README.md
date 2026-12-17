@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261217.1` · **Hospedagem** Railway
+**Versão do Corvo** `20261217.2` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -157,7 +157,7 @@ Execute `npm start` para iniciar o bot. **Evite uma segunda instância com o tok
 npm.cmd test
 ```
 
-A suíte verifica sintaxe, compatibilidade de cargos, agenda, calendário, registro, pré-entrada, admissão, idiomas, entradas, saídas, PD e avisos. Sem `AGENDA_TEST_DB`, os testes de integração com PostgreSQL são ignorados. Para executar a suíte completa, use um banco de testes com permissão para criar esquemas e com os papéis `anon` e `authenticated`. Exemplo em uma sessão PowerShell com a conexão de teste já definida em `TEST_DATABASE_URL`.
+A suíte verifica sintaxe, compatibilidade de cargos, agenda, calendário, registro, pré-entrada, admissão, idiomas, entradas, saídas, PD e avisos. Sem `AGENDA_TEST_DB`, os testes de integração com PostgreSQL são ignorados. Para executar a suíte completa, use PostgreSQL descartável em loopback com usuário e banco postgres, porta explícita e sem parâmetros na URL, com permissão para criar esquemas e com os papéis `anon` e `authenticated`. Exemplo em uma sessão PowerShell com a conexão de teste já definida em `TEST_DATABASE_URL`.
 
 ```powershell
 $env:AGENDA_TEST_DB = $env:TEST_DATABASE_URL
@@ -166,11 +166,27 @@ npm.cmd test
 
 As integrações usam esquemas isolados e desfazem as transações. Confira o total de testes ignorados. Mudanças nos fluxos do Discord também exigem validação com uma conta de teste.
 
+## Arquitetura e qualidade
+
+Nesta build, o Corvo confere os cargos atuais antes de alterar cargos, limpar mensagens ou salvar mudanças de aulas. Registro e idioma compartilham leituras simultâneas de membros. O fluxo de idioma deixou de consultar fichas desnecessariamente.
+
+O processo único em `index.js` usa `domain/access.js` para a hierarquia e `infra/` para paginação e logs. Os módulos funcionais ficam na raiz, as traduções em `i18n/` e a automação em `.github/`. Consulte `docs/architecture.md` para operação e rollback, `SECURITY.md` para incidentes e `CONTRIBUTING.md` para contribuições.
+
+| Verificação | Escopo |
+|---|---|
+| `npm run lint` | ESLint, segurança e promessas em JavaScript versionado |
+| `npm run format:check` | Prettier nos novos módulos, testes de qualidade e configurações selecionadas |
+| `npm run typecheck` | TypeScript com JSDoc em domain, infra e conexão de teste |
+| `npm run test:coverage` | Módulos carregados, mínimos de 73% de linhas, 85% de ramos e 88% de funções |
+| `npm run security` | Auditoria npm com bloqueio de vulnerabilidades altas e críticas |
+
+O Dependabot verifica npm e Actions semanalmente. O CI executa Gitleaks no histórico e nos arquivos, Semgrep CE com regras locais e CodeQL. O Quality Gate exige sucesso dos três jobs. Verifique as proteções administrativas separadamente. A build segue o formato AAAAMMDD.sequência.
+
 ## GitHub Actions e Railway
 
 Antes de cada push, atualize este README com as mudanças da entrega e confira a versão em `index.js`. Inclua a documentação no mesmo envio. A integração contínua verifica a alteração do README, a ausência de links e IDs do Discord e a versão a cada push na main.
 
-1. `.github/workflows/ci.yml` executa os testes em Node.js 24 e PostgreSQL 16 em pull requests, envios para `main` e execuções manuais.
+1. `.github/workflows/ci.yml` executa os testes em Node.js 24 e PostgreSQL 16 em pull requests, envios para `main` e execuções manuais e semanais.
 2. A Railway publica a partir de `main`. Confira o commit e o estado do deploy no serviço Corvo-de-Winterhold em produção.
 3. Verifique nos logs a conexão com o Discord e o banco, o registro dos comandos e a reconciliação de cargos.
 
