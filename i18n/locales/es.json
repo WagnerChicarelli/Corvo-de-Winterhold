@@ -106,6 +106,8 @@
   "calendar.wednesday": "Miércoles",
   "calendar.thursday": "Jueves",
   "calendar.friday": "Viernes",
+  "calendar.saturday": "Sábado",
+  "calendar.sunday": "Domingo",
   "calendar.emptyDay": "Sin clases",
   "calendar.previous": "‹ Semana anterior",
   "calendar.current": "Semana actual",

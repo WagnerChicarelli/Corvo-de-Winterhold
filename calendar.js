@@ -23,17 +23,17 @@ function permissions(parent,pendingRole){
  });
 }
 async function week(db,guild,start,schools,page=0){
- const days=['monday','tuesday','wednesday','thursday','friday'].map(d=>t('calendar.'+d));
+ const days=['monday','tuesday','wednesday','thursday','friday','saturday','sunday'].map(d=>t('calendar.'+d));
  const from=start*day+3*3600000;
  const {rows}=await db.query(
   'SELECT inicio,tema,escola,professor FROM public.corvo_aulas WHERE guild_id=$1 AND NOT cancelada AND inicio >= $2 AND inicio < $3 ORDER BY inicio,id',
-  [guild,new Date(from),new Date(from+5*day)]);
+  [guild,new Date(from),new Date(from+days.length*day)]);
  const pages=[''];
  function append(text){
   if(pages.at(-1).length+text.length>3850)pages.push('');
   pages[pages.length-1]+=text;
  }
- for(let d=0;d<5;d++){
+ for(let d=0;d<days.length;d++){
   const heading='\n**'+days[d]+' · '+date((start+d)*day).slice(0,5)+'**\n';
   const lessons=rows.filter(a=>Math.floor((a.inicio-from)/day)===d);
   if(!lessons.length)append(heading+t('calendar.emptyDay')+'\n');
@@ -45,10 +45,10 @@ async function week(db,guild,start,schools,page=0){
  }
  page=Math.min(page,pages.length-1);
  const button=(label,target,p=0)=>({type:2,style:2,label,custom_id:prefix+target+':'+p});
- const buttons=[button(t('calendar.previous'),start-7),button(t('calendar.current'),'now'),button(t('calendar.next'),start+7)];
+ const buttons=[button(t('calendar.previous'),start-days.length),button(t('calendar.current'),'now'),button(t('calendar.next'),start+days.length)];
  if(page)buttons.push(button(t('calendar.page'),start,page-1));
  if(page+1<pages.length)buttons.push(button(t('calendar.more'),start,page+1));
- return {embeds:[{title:t('calendar.title')+' · '+date(start*day)+' a '+date((start+4)*day),
+ return {embeds:[{title:t('calendar.title')+' · '+date(start*day)+' a '+date((start+days.length-1)*day),
   description:pages[page].trim(),color:0x5865f2,footer:{text:t('calendar.footer')+
    (pages.length>1?t('calendar.pageLabel')+(page+1)+' de '+pages.length:'')}}],
   components:[{type:1,components:buttons}],allowed_mentions:{parse:[]}};

@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261217.2` · **Hospedagem** Railway
+**Versão do Corvo** `20261219.1` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -47,7 +47,7 @@ O bot precisa de permissão para mencionar todos no calendário. O campo `versao
 - **Equipe acadêmica** — no painel de planejamento, use **Agendar aula** ou **Consultar agenda**. Informe tema, escola, data (`DD/MM/AAAA`) e hora (`HH:MM`, Brasília). O professor é identificado automaticamente.
 - **Edição e cancelamento** — professores gerenciam as próprias aulas. Conselheiros, Arquimago e Staff podem gerenciar todas. O sistema impede conflitos de horário para a mesma escola ou professor.
 - **Avisos** — o Corvo publica mudanças no canal da escola e programa um lembrete para 30 minutos antes, quando esse horário ainda está no futuro. A fila é persistente e depende do serviço em execução para enviar os avisos.
-- **Calendário** — a mensagem pública mostra a semana de segunda a sexta, em ordem de horário. Os botões permitem consultar outras semanas em uma resposta individual sem mudar a visão dos demais.
+- **Calendário** — a mensagem pública mostra a semana de segunda a domingo, em ordem de horário de Brasília. Aulas de sábado e domingo podem ser agendadas pelo mesmo painel. Os botões permitem consultar outras semanas em uma resposta individual sem mudar a visão dos demais.
 
 ## Comandos e permissões
 
@@ -168,7 +168,7 @@ As integrações usam esquemas isolados e desfazem as transações. Confira o to
 
 ## Arquitetura e qualidade
 
-Nesta build, o Corvo confere os cargos atuais antes de alterar cargos, limpar mensagens ou salvar mudanças de aulas. Registro e idioma compartilham leituras simultâneas de membros. O fluxo de idioma deixou de consultar fichas desnecessariamente.
+O Corvo confere os cargos atuais antes de alterar cargos, limpar mensagens ou salvar mudanças de aulas. Registro e idioma compartilham leituras simultâneas de membros. O fluxo de idioma deixou de consultar fichas desnecessariamente.
 
 O processo único em `index.js` usa `domain/access.js` para a hierarquia e `infra/` para paginação e logs. Os módulos funcionais ficam na raiz, as traduções em `i18n/` e a automação em `.github/`. Consulte `docs/architecture.md` para operação e rollback, `SECURITY.md` para incidentes e `CONTRIBUTING.md` para contribuições.
 

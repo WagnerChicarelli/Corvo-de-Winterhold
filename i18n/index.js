@@ -14,6 +14,7 @@ function t(key,values={},lang=context.getStore()||'pt-BR'){
 }
 function both(key,values={},sep=' / '){
  const pt=t(key,values,'pt-BR'),es=t(key,values,'es');
+ if(key==='calendar.saturday'||key==='calendar.sunday')return pt+sep+es;
  return pt===es?pt:pt+sep+es;
 }
 function command(builder){

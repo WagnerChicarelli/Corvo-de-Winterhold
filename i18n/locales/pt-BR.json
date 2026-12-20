@@ -106,6 +106,8 @@
   "calendar.wednesday": "Quarta",
   "calendar.thursday": "Quinta",
   "calendar.friday": "Sexta",
+  "calendar.saturday": "Sábado",
+  "calendar.sunday": "Domingo",
   "calendar.emptyDay": "Sem aulas",
   "calendar.previous": "‹ Semana anterior",
   "calendar.current": "Semana atual",

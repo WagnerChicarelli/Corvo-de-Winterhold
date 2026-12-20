@@ -7,8 +7,23 @@ const empty={query:async()=>({rows:[]})};
 test('virada em Brasília e semana vazia',async()=>{
  assert.equal(monday(new Date('2026-12-14T02:59:59Z')),start-7);
  const view=await week(empty,'g',start,schools);
- assert.match(view.embeds[0].title,/14\/12\/2026 a 18\/12\/2026/);
- assert.equal(view.embeds[0].description.match(/Sem aulas/g).length,5);
+ assert.match(view.embeds[0].title,/14\/12\/2026 a 20\/12\/2026/);
+ assert.equal(view.embeds[0].description.match(/Sem aulas/g).length,7);
+});
+test('painel bilíngue e navegação entre meses e anos',async()=>{
+ const {run}=require('./i18n');
+ const last=monday(new Date('2026-12-31T12:00:00Z'));
+ const panel=await run('both',()=>week(empty,'g',last,schools));
+ const {title,description}=panel.embeds[0];
+ assert.ok(title.endsWith('28/12/2026 a 03/01/2027'));
+ assert.ok(description.includes('**Sábado / Sábado · 02/01**\nSem aulas / Sin clases'));
+ assert.ok(description.includes('**Domingo / Domingo · 03/01**\nSem aulas / Sin clases'));
+ const [prev,current,next]=panel.components[0].components;
+ assert.equal(prev.custom_id,'week:'+(last-7)+':0');
+ assert.equal(current.custom_id,'week:now:0');
+ const following=await week(empty,'g',Number(next.custom_id.split(':')[1]),schools);
+ assert.ok(following.embeds[0].title.endsWith('04/01/2027 a 10/01/2027'));
+ assert.equal(following.components[0].components[0].custom_id,'week:'+last+':0');
 });
 test('muitas aulas, horário local, tema e professor sem ping',async()=>{
  const rows=Array.from({length:90},(_,j)=>({inicio:new Date(start*86400000+10800000+j*60000),tema:'x'.repeat(100),professor:'123',escola:'A'}));

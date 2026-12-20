@@ -29,7 +29,7 @@ test('permissões e menções',()=>{
   assert.deepEqual(msg.allowedMentions,{parse:[],roles:[role]});
  }
 });
-test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_TEST_DB},async()=>{
+test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_TEST_DB},async t=>{
  const pool=require('./test-db').testPool();
  const db=await pool.connect();
  try{
@@ -65,8 +65,7 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   assert.equal(notices.length,1);
   const cal=require('./calendar');
   const read=async()=> (await cal.week(api,'fake',cal.monday(data.inicio),a.schools)).embeds[0].description;
-  const weekday=(+data.inicio-10800000)/86400000-cal.monday(data.inicio)<5;
-  if(weekday)assert.match(await read(),/Teste/);
+  assert.match(await read(),/Teste/);
   const log=[];
   const send=async(ch,msg)=>log.push([ch,msg.embeds[0].title]);
   const next=()=>a.deliver(api,ctx.guild,send);
@@ -80,7 +79,7 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   assert.match(notices[1].embeds[0].title,/atualizada/);
   assert.notEqual(notices[0].nonce,notices[1].nonce);
   await assert.rejects(a.change(api,edit),/mudou/);
-  if(weekday)assert.match(await read(),/Ilusão/);
+  assert.match(await read(),/Ilusão/);
   await next();await next();
   assert.deepEqual(log.map(x=>x[0]),['D','D','I'].map(k=>a.schools[k][1]));
   await query("UPDATE public.corvo_avisos SET enviar=now() WHERE tipo='Lembrete'");
@@ -110,5 +109,17 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   const channel={id:'fake',messages:{fetch:async id=>assert.equal(id,'10')},send:async()=>{sent++;return {id:'10'}}};
   await a.ensurePanel(api,channel);await a.ensurePanel(api,channel);
   assert.equal(sent,1);
+  await t.test('sábado e domingo completos em Brasília, sem incluir a próxima segunda',async()=>{
+   const start=cal.monday()+14;
+   const from=start*86400000+10800000;
+   for(const [tema,offset] of [['Sabado',5*86400000],['Domingo',7*86400000-60000],['Segunda',7*86400000]]){
+    await a.change(api,{...ctx,data:{...data,tema,inicio:new Date(from+offset)}});
+   }
+   const text=(await cal.week(api,'fake',start,a.schools)).embeds[0].description;
+   assert.match(text,/Sábado.*\n.*00:00.*Sabado/);
+   assert.match(text,/Domingo.*\n.*23:59.*Domingo/);
+   assert.ok(!text.includes(' · Segunda · '));
+   assert.ok((await cal.week(api,'fake',start+7,a.schools)).embeds[0].description.includes(' · Segunda · '));
+  });
  }finally{await db.query('ROLLBACK');db.release();await pool.end();}
 });
