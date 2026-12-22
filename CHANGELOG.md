@@ -1,5 +1,9 @@
 # Histórico do Corvo de Winterhold
 
+## 20261222.1 · 22/12/2026
+
+- O calendário envia apenas uma menção breve após a edição do painel. As fichas de aula permanecem nos canais das escolas.
+
 ## 20261219.1 · 19/12/2026
 
 - O calendário bilíngue agora exibe a semana completa de segunda a domingo, incluindo aulas de fim de semana no horário de Brasília.

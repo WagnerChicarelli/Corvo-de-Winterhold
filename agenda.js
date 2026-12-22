@@ -109,35 +109,38 @@ function publicNotice(job){
   embeds:[{title,color:job.tipo==='Cancelada'?0xbe3b45:0x5865f2,footer:footer(),
     description:'**'+escapeMarkdown(a.tema)+'**\n'+name+'\n'+format(a.inicio).join(' • ')+' • <t:'+Math.floor(+new Date(a.inicio)/1000)+':R>\n'+both('audit.actor')+' • <@'+a.professor+'>'}]};
 }
+const PING_MS=5000;
 // Only a committed action from the planning panel calls this path. No replay on startup.
 async function notifyCalendar(pool,client,guild,a){
  if(!a||a.unchanged||a.guild_id!==guild)return;
  const ch=await client.channels.fetch(CALENDAR);
- if(ch?.guildId!==guild||!ch.permissionsFor(ch.guild.members.me)?.has(['ViewChannel','SendMessages','EmbedLinks','MentionEveryone']))
+ if(ch?.guildId!==guild||!ch.permissionsFor(ch.guild.members.me)?.has(['ViewChannel','SendMessages','MentionEveryone']))
   throw Error('Calendário sem permissão para notificar');
- const tipo=a.cancelada?'Cancelada':a.versao===1?'Agendada':'Atualizada';
- const {embeds}=notice({tipo,escola:a.escola,dados:a});
  // Reserve before sending: an ambiguous network failure must never cause a second broadcast.
  const claim=await pool.query('UPDATE public.corvo_aulas SET versao_notificada=$3 WHERE guild_id=$1 AND id=$2 AND versao=$3 AND versao_notificada<$3 RETURNING id',[guild,a.id,a.versao]);
  if(!claim.rowCount)return;
  const nonce=require('node:crypto').createHash('sha256').update('calendar:'+a.id+':'+a.versao).digest('hex').slice(0,24);
  // Discord shares this parse flag across broadcast mentions. Never interpolate user content here.
- const msg=await ch.send({content:'@here',allowedMentions:{parse:['everyone']},embeds,nonce,enforceNonce:true});
+ const msg=await ch.send({content:'@here',allowedMentions:{parse:['everyone']},nonce,enforceNonce:true});
+ setTimeout(()=>msg.delete().catch(e=>{
+  if(e.code!==10008)console.error('Calendário: remoção da menção',e.code||e.name);
+ }),PING_MS).unref();
  await pool.query('UPDATE public.corvo_aulas SET avisos_calendario=array_append(avisos_calendario,$3) WHERE guild_id=$1 AND id=$2',[guild,a.id,msg.id]);
  return msg;
 }
-// Follow the current start time, including edits, cancellations and bot restarts.
+// Recover interrupted deletions and clear legacy lesson cards tracked by the bot.
 async function cleanupCalendar(pool,client,guild){
  return transaction(pool,async db=>{
-  const {rows:[lesson]}=await db.query('SELECT id,avisos_calendario FROM public.corvo_aulas WHERE guild_id=$1 AND inicio<=now() AND cardinality(avisos_calendario)>0 ORDER BY inicio LIMIT 1 FOR UPDATE SKIP LOCKED',[guild]);
+  const {rows:[lesson]}=await db.query('SELECT id,avisos_calendario FROM public.corvo_aulas WHERE guild_id=$1 AND cardinality(avisos_calendario)>0 ORDER BY inicio LIMIT 1 FOR UPDATE SKIP LOCKED',[guild]);
   if(!lesson)return false;
   const ch=await client.channels.fetch(CALENDAR);
   if(ch?.guildId!==guild)throw Error('Calendário inválido');
   for(const id of lesson.avisos_calendario){
    try{
     const msg=await ch.messages.fetch({message:id,force:true});
-    if(msg.author.id===client.user.id&&msg.content==='@here'&&msg.embeds.length===1&&!msg.components.length)
-     await msg.delete();
+    if(msg.author.id!==client.user.id||msg.content!=='@here'||msg.embeds.length>1||msg.components.length)continue;
+    if(Date.now()-msg.createdTimestamp<PING_MS)return false;
+    await msg.delete();
    }catch(e){if(e.code!==10008)throw e;}
   }
   await db.query("UPDATE public.corvo_aulas SET avisos_calendario='{}' WHERE guild_id=$1 AND id=$2",[guild,lesson.id]);
@@ -249,9 +252,8 @@ function install(client,guild,pool){
  client.on('localizedInteraction',i=>{
   if(i.guildId===guild&&i.customId?.startsWith(prefix))
    handle(i,pool,guild,a=>{
-    if(busy&&ready)void calendar.refresh();
+    void calendar.refresh(()=>notifyCalendar(pool,client,guild,a));
     void tick();
-    notifyCalendar(pool,client,guild,a).catch(e=>console.error('Calendário: aviso de aula',e.code||e.name));
    }).catch(e=>console.error('Agenda:',e.code||e.name));
  });
  return Object.assign(()=>ready,{calendar:calendar.ready});

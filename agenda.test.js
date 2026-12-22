@@ -50,7 +50,7 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   const clientDiscord={channels:{fetch:async id=>{
    assert.equal(id,'1582171501237374976');
    return {guildId:'fake',guild:{members:{me:{}}},permissionsFor:()=>({has:bits=>permitted&&bits.includes('MentionEveryone')}),
-    send:async body=>({id:String(notices.push(body))})};
+    send:async body=>({id:String(notices.push(body)),delete:async()=>{}})};
   }}};
   const ping=lesson=>a.notifyCalendar(api,clientDiscord,'fake',lesson);
   await assert.rejects(ping(saved),/permissão/);
@@ -59,7 +59,7 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   assert.equal(notices.length,1);
   assert.equal(notices[0].content,'@here');
   assert.deepEqual(notices[0].allowedMentions,{parse:['everyone']});
-  assert.deepEqual(notices[0].embeds,a.notice({tipo:'Agendada',escola:'D',dados:saved}).embeds);
+  assert.equal(notices[0].embeds,undefined);
   const same=await a.change(api,{...ctx,id:saved.id,version:1});
   assert.ok(same.unchanged);await ping(same);
   assert.equal(notices.length,1);
@@ -76,7 +76,6 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   const edited=await a.change(api,edit);
   await ping(edited);await ping(edited);
   assert.equal(notices.length,2);
-  assert.match(notices[1].embeds[0].title,/atualizada/);
   assert.notEqual(notices[0].nonce,notices[1].nonce);
   await assert.rejects(a.change(api,edit),/mudou/);
   assert.match(await read(),/Ilusão/);
@@ -88,21 +87,22 @@ test('ciclo de aula com PostgreSQL e envio simulado',{skip:!process.env.AGENDA_T
   const cancelled=await a.change(api,{...edit,version:2,data:null});
   await ping(cancelled);await ping(edited);
   assert.equal(notices.length,3);
-  assert.match(notices[2].embeds[0].title,/cancelada/);
   assert.ok(notices.every(m=>m.enforceNonce&&m.content==='@here'));
   assert.ok(await next());assert.ok(!await next());
   assert.match(log.at(-1)[1],/cancelada/);
   assert.equal((await a.list(api,'fake','1',roles,0)).components.length,0);
   assert.doesNotMatch(await read(),/Teste/);
   const deleted=[];
+  let recent=true;
   const cleanup=()=>a.cleanupCalendar(api,{user:{id:'bot'},channels:{fetch:async()=>({guildId:'fake',messages:{
    fetch:async({message:id})=>{
     if(id==='2')throw {code:10008};
-    return {author:{id:id==='other'?'other':'bot'},content:'@here',embeds:[{}],components:id==='panel'?[{}]:[],delete:async()=>deleted.push(id)};
+    return {author:{id:id==='other'?'other':'bot'},content:'@here',createdTimestamp:recent?Date.now():0,embeds:id==='1'?[]:[{}],components:id==='panel'?[{}]:[],delete:async()=>deleted.push(id)};
    }
   }})}},'fake');
   assert.equal(await cleanup(),false);
-  await query("UPDATE public.corvo_aulas SET inicio=now()-interval '1 minute',avisos_calendario=avisos_calendario||ARRAY['other','panel'] WHERE id=$1",[saved.id]);
+  recent=false;
+  await query("UPDATE public.corvo_aulas SET avisos_calendario=avisos_calendario||ARRAY['other','panel'] WHERE id=$1",[saved.id]);
   assert.ok(await cleanup());assert.deepEqual(deleted,['1','3']);
   assert.equal(await cleanup(),false);
   let sent=0;

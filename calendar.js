@@ -63,7 +63,7 @@ async function publish(rest,guild,bot,db,body){
  if(!ch)ch=await rest.post(Routes.guildChannels(guild),{body:{name,type:0,parent_id:category,permission_overwrites:overwrites}});
  else await syncRoles(rest,ch.id,ch.permission_overwrites,overwrites,'Winterhold · calendário');
  const {rows:[saved]}=await db.query('SELECT mensagem FROM public.corvo_painel WHERE canal=$1',[ch.id]);
- let msg;
+ let msg,edited=false;
  if(saved){
   try{msg=await rest.get(Routes.channelMessage(ch.id,saved.mensagem));}
   catch(e){if(e.code!==10008)throw e;}
@@ -75,11 +75,13 @@ async function publish(rest,guild,bot,db,body){
  else {
   const a=msg.embeds[0],b=body.embeds[0];
   const keys=m=>m.components.flatMap(r=>r.components.map(c=>c.custom_id+' '+c.label)).join('|');
-  if(a?.title!==b.title||a.description!==b.description||a.footer?.text!==b.footer.text||keys(msg)!==keys(body))
+  if(a?.title!==b.title||a.description!==b.description||a.footer?.text!==b.footer.text||keys(msg)!==keys(body)){
    await rest.patch(Routes.channelMessage(ch.id,msg.id),{body});
+   edited=true;
+  }
  }
  if(saved?.mensagem!==msg.id)await db.query('INSERT INTO public.corvo_painel(canal,mensagem) VALUES($1,$2) ON CONFLICT(canal) DO UPDATE SET mensagem=excluded.mensagem',[ch.id,msg.id]);
- return {channel:ch.id,message:msg.id};
+ return {channel:ch.id,message:msg.id,edited};
 }
 async function navigate(i,pool,guild,schools){
  const [,target,page]=i.customId.split(':');
@@ -89,25 +91,31 @@ async function navigate(i,pool,guild,schools){
  await i.editReply({embeds:body.embeds,components:body.components,allowedMentions:{parse:[]}});
 }
 function install(client,guild,pool,schools,transaction){
+ let pending;
  let running=false,again=false,last='',checked=0,ready=false;
  client.on('localizedInteraction',i=>{
   if(i.guildId===guild&&i.isButton()&&i.customId.startsWith(prefix))
    navigate(i,pool,guild,schools).catch(e=>console.error('Calendário: consulta',e.code||e.name));
  });
- async function refresh(){
+ async function refresh(onEdit){
+  if(onEdit)pending=onEdit;
   if(running){again=true;return;}
   running=true;
+  let notify;
   try{
-   await transaction(pool,async db=>{
+   const result=await transaction(pool,async db=>{
     await db.query('SELECT pg_advisory_xact_lock(99261572)');
+    notify=pending;pending=undefined;
     const body=await run('both',()=>week(db,guild,monday(),schools));
     const key=JSON.stringify(body);
     if(key===last&&Date.now()-checked<300000)return;
-    await publish(client.rest,guild,client.user.id,db,body);
+    const publication=await publish(client.rest,guild,client.user.id,db,body);
     last=key;checked=Date.now();
+    return publication;
    });
    ready=true;
-  }catch(e){ready=false;last='';console.error('Calendário: publicação',e.code||e.message);}
+   if(result?.edited&&notify)void notify().catch(e=>console.error("Calendário: menção",e.code||e.name));
+  }catch(e){pending??=notify;ready=false;last='';console.error('Calendário: publicação',e.code||e.message);}
   finally{running=false;if(again){again=false;void refresh();}}
  }
  return {refresh,ready:()=>ready};

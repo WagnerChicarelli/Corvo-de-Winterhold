@@ -1,6 +1,6 @@
 # 🐦‍⬛ Corvo de Winterhold
 
-**Versão do Corvo** `20261219.1` · **Hospedagem** Railway
+**Versão do Corvo** `20261222.1` · **Hospedagem** Railway
 
 Bot do Discord do **Colégio de Winterhold** para registro de personagens, gestão de cargos, escolha de escolas e organização de aulas. Atende em português brasileiro e espanhol.
 
@@ -40,7 +40,7 @@ O Corvo compara a entrada atual com o vínculo salvo. Quando alguém falta na li
 
 ## Aulas e calendário
 
-Ao agendar, alterar ou cancelar uma aula pelo painel, o Corvo envia um único `@here` acima do aviso bilíngue em 📅・calendário-acadêmico. Os avisos no calendário são temporários. A partir do horário de início, o Corvo apaga somente os próprios avisos vinculados à aula. Se houver remarcação, vale o novo horário. Em cancelamentos, vale o último horário agendado. O painel semanal e os avisos nas escolas continuam no lugar. Lembretes, consultas, reinicializações, deploys e salvamentos sem mudanças não acionam essa menção.
+Quando um agendamento, uma edição ou um cancelamento altera o painel semanal público, o Corvo atualiza a mensagem existente, envia apenas `@here` e apaga a menção após cinco segundos. Os detalhes das aulas continuam nos canais das escolas. Consultas, reinicializações e alterações que não mudam o painel público não disparam a menção. Se a exclusão for interrompida, a limpeza periódica tenta novamente.
 
 O bot precisa de permissão para mencionar todos no calendário. O campo `versao_notificada` reserva cada alteração antes do envio. Se o Discord falhar após a reserva, confira o canal e os logs. O Corvo evita repetir a menção automaticamente.
 
